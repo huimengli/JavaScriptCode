@@ -14106,32 +14106,18 @@ lt_code.addMethod.AddMethod = function () {
     //    return ret;
     //};
     Object.defineProperty(Array.prototype, "order", {
-        value: function (isMinToMax) {
-            var ret = [];
-            var list = this;
-            const count = this.length;
-            if (isMinToMax) {
-                do {
-                    let min = Math.min.apply(null, list);
-                    for (let i = 0; i < list.indexsOf(min).length; i++) {
-                        ret.push(min);
-                    }
-                    list = list.delete(min, true);
-                    //console.log(list);
-                } while (list.length);
-            } else {
-                while (list.length > 0) {
-                    let max = Math.max.apply(null, list);
-                    for (let i = 0; i < list.indexsOf(max).length; i++) {
-                        ret.push(max);
-                    }
-                    list = list.delete(max, true);
-                    //console.log(list);
-                }
-            }
-            return ret;
+        value: function (isAscending = true) {
+            // Create a copy of the array to avoid mutating the original
+            const sortedArray = [...this];
+
+            // Use standard sort with compare function for better performance
+            sortedArray.sort((a, b) => isAscending ? a - b : b - a);
+
+            return sortedArray;
         },
-        enumerable: false
+        enumerable: false,
+        writable: true,
+        configurable: true
     });
 
     /**
