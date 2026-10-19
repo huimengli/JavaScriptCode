@@ -10,4 +10,7 @@
 
 ## Git Commit Records
 
-(pending — append below after commit)
+| time | branch | hash | message | remote |
+| --- | --- | --- | --- | --- |
+| 2026-10-19-18-27-48 | future/AI_PseudoThreeD | caa4e167b9cc809b97a66202423be7eaf9f020eb | feat(AI): add PseudoThreeD Canvas2D software-rendered 3D engine | 未 push(local only) |
+| 2026-10-19-18-29-20 | future/AI_PseudoThreeD | (docs commit;its hash = git log newest after commit 2) | docs(AI): persist engine commit hash records in progress/records/todo | 未 push(local only) |
