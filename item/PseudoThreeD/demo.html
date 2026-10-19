@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>PseudoThreeD engine demo</title>
+<style>body { background: #f8f8f8; }</style>
+</head>
+<body>
+<script src="../../lt_code.js"></script>
+<script src="core.js"></script>
+<script src="math.js"></script>
+<script src="objects.js"></script>
+<script src="renderer.js"></script>
+<script>
+lt_code.init("PTD");
+var ready = false;
+lt_code.variable.addRun(function () {
+    if (lt_code.PseudoThreeD.ISINIT === true) {
+        ready = true;
+    }
+    return ready;
+});
+var E = null;
+var i = 0;
+lt_code.variable.addRun(function () {
+    if (!ready) {
+        return false;
+    }
+    E = lt_code.PseudoThreeD;
+    E.init(800, 600);
+    E.setCamera(new E.vector3(60, 40, -120), new E.vector3(0, 0, 0));
+    var cube = new E.cubeTobject(120, 120, 120, 0, 0, 300);
+    //独立线(standalone时registry)
+    new E.Tline(null, 2, "#0a0", -160, -160, 250, 160, -160, 250);
+    setInterval(function () {
+        cube.Tobject.setEulerAngle(new E.vector3(2 * i, i, 0));
+        i++;
+        E.render();
+    }, 50);
+    return true;
+});
+</script>
+</body>
+</html>
