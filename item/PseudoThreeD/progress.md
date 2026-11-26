@@ -37,6 +37,17 @@
 - 已 update:README.md(UI 章节)、tree.md(重建)、tests/opinion.md(累积)、todo.md(勾选)、records/2026-11-26-18-58-15.md(结果)。
 - 未 push:local commit only(见下表)。
 
+## session 2026-11-26-19-41-54 — 性能优化(fps≥25)+ 产物只写工作区 + 新增 Loader(.obj/.glb)
+
+- 需求(用户 2026-11-26 三条,records/2026-11-26-19-41-54.md):① 优化性能到 fps ≥ 25;② 不要把东西落盘或保存到工作区外面;③ 项目是否支持加载 obj/glb,不支持则增加 `PseudoThreeD\Loader\`(只需支持这两种)。
+- ① 已执行:`testPage\PseudoThreeD_AI.html` 渲染循环 50 ms `setInterval` → `requestAnimationFrame` + delta-time(自增量 `steps = dt·20` 保持原基准速度),`lightDirty` 脏标记使逐面重着色只在光照变化时发生;浏览器实测 **60 fps**(此前 20~21)。
+- ② 已执行:验证产物只写工作区内(页面 `toDataURL` + Node `fs` → `verify/2026-11-26-19-41-54/`);浏览器工具 `savePath` 写入其虚拟下载目录(Node `fs` 不可见)且属工作区外,已停用;历史 Downloads 验证图被用户删除,归档 0 文件(verify/README 如实记录)。
+- ③ 已执行:新增 `item\PseudoThreeD\Loader\`:`objLoader.js`(120 行,.obj 解析)、`glbLoader.js`(463 行,GLB 解析 + `toTobject` + `load/loadObjUrl/loadGlbUrl`)、`README.md`、`samples/`(cube.obj/pyramid.obj/cube.glb + make_cube_glb.js)、`models/`(cow.obj 2903/5804、beast.obj 32311/64618、Fox.glb 1728/576);产出 `Tobject`,引擎 4 文件与 lt_code.js 未改动。页面新增模型 UI(预置模型 + 本地文件 + 面数预算 + 点标记 + 自适应尺寸 + 卸载)。
+- 实测帧率:默认 60;Fox.glb 60;cow 预算2000 58;beast 预算2000 60;cow 全量 5804 面 18;beast 预算20000 12;beast 全量约 2(逐面 fill 的固有代价,用预算保 ≥ 25);开启引擎背面剔除反而降帧(cow 全量 18 → 9),不作默认优化;console 全程 0。
+- 子智能体:本批曾派子代 6e3d276d 写 Loader,被用户叫停(规则入 todo:不允许使用子智能体);其产物由本 Agent 接管校验:修复 GLB chunk 类型常量写反(改 4 字节 ASCII 判定 + 剥 NUL/空格补齐)、补 `maxTriangles`/`markers`/`tobj.model`/`bbox`,重新生成 cube.glb(1004 B,材质 #3399e6)。
+- verification test 3 轮(用户未要求 20 轮):轮 1 PASS(obj 数值全命中);轮 2 PASS(Fox 1728/576、cube.glb 8/12 #3399e6、beast 281 ms、magic 拒绝);轮 3 PASS(toTobject 注册/包围盒/yFlip/maxTriangles 精确 + 浏览器帧率/卸载复原)。详见 tests/2026-11-26-19-41-54_cc/。
+- 已 update:README.md(Loader 章节 + 帧率实测)、tree.md(重建)、tests/opinion.md(累积)、verify/README(归档说明修正)、todo.md(勾选)、records/2026-11-26-19-41-54.md(结果)。
+- 未 push:local commit only(见下表)。
 ## Git Commit Records
 
 | time | branch | hash | message | remote |
@@ -49,3 +60,5 @@
 | 2026-11-26-18-15-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record feature commit hash in progress | 未 push(local only) |
 | 2026-11-26-19-16-30 | future/AI_PseudoThreeD | 1b560db96eaa8155bce56fbd1b14e37a99cd5804 | feat(AI): FPS toggle, rotation mode selector and mouse control in testPage/PseudoThreeD_AI.html | 未 push(local only) |
 | 2026-11-26-19-16-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record feature commit hash in progress | 未 push(local only) |
+| 2026-11-26-21-02-00 | future/AI_PseudoThreeD | 991f8c6796503b9ed5acabf1ad5d479d7042fa2f | feat(AI): rAF render loop (60 fps) and OBJ/GLB model loader UI with Loader/objLoader+glbLoader | 未 push(local only) |
+| 2026-11-26-21-02-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record loader/perf commit hash, rebuild tree, Loader README + verify rule, 3 rounds tests | 未 push(local only) |

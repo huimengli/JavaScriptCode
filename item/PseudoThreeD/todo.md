@@ -21,3 +21,11 @@
     - [x] 旋转模式下拉:关闭/绕X/绕Y/绕Z/绕XY(实测切 z 后 X/Y 冻结)
     - [x] 鼠标开关:左键拖拽旋转(+10/+25),右键拖拽移动(pos -20/+40),关闭时忽略
     - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-19-41-54 性能优化至 fps>=25 + 产物只写工作区内 + 新增 Loader(obj/glb)(→ records/2026-11-26-19-41-54.md)
+    - [x] 渲染循环改 requestAnimationFrame + delta-time(实测 60 fps,≥ 25 达标;lightDirty 脏标记)
+    - [x] 产物全部写入工作区内 verify/2026-11-26-19-41-54/(浏览器 savePath 停用;历史图被用户删除,归档 0 文件)
+    - [x] Loader\objLoader.js(120 行,v/f 1基+负索引+a/b/c,扇形三角化,usemtl 色)
+    - [x] Loader\glbLoader.js(463 行,GLB 头+JSON/BIN chunk(ASCII 判定)+accessor+节点 TRS 烘焙+baseColorFactor)
+    - [x] 示例模型(samples + models 3 个真实模型)+ 页面模型 UI(预置/本地文件/面数预算/点标记/自适应/卸载)
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-20-30-00 规则:不允许使用子智能体(所有工作由本 Agent 直接完成;本次已停止子智能体 6e3d276d,其产物由本 Agent 接管校验)

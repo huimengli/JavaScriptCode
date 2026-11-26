@@ -23,3 +23,11 @@
 - 轮 2 PASS(浏览器):500 ms 增量 20/10(=20 fps);FPS 开关后显示 FPS 21;模式切 z → X/Y 冻结 108/54,Z 6→17;console 0。
 - 轮 3 PASS(浏览器):左键拖拽(412,312)→(462,332) → userRotX+10/userRotY+25,pos 不变;右键拖拽(合成 button=2)→ pos(-20,+40),包围盒中心 (397,298)→(389,312);关闭开关后拖拽无效;console 0。
 - 范围:仅页面 `testPage\PseudoThreeD_AI.html`;引擎 4 文件与 lt_code.js 未改动。详见 tests/2026-11-26-18-58-15_cc/。
+## 2026-11-26-20-51-00 — 性能优化(rAF)+ 产物只写工作区 + Loader(obj/glb),3 verification rounds
+
+- 轮 1 PASS:obj 解析(cow 2903/5804、pyramid 5/5/6、cube.obj 8/6/12、负索引)。
+- 轮 2 PASS:Fox.glb 1728 顶点/576 三角、cube.glb 8/12 #3399e6、beast 32311/32364→64618(281 ms)、magic 拒绝;修复 chunk 类型判定(ASCII 4字节)。
+- 轮 3 PASS:toTobject 注册/包围盒/yFlip/maxTriangles;浏览器 fps:默认 60,Fox 60,cow 预算2000 58,beast 预算2000 60;全量掉帧量化(cow 全量 18、beast 20000 预算 12)。
+- 性能:50ms setInterval(20 fps)→ requestAnimationFrame + delta-time(实测 60 fps,≥ 25 达标);光照重算改为脏标记(仅光照变化时逐面重着色)。
+- 规则:验证产物只写工作区内(verify/2026-11-26-19-41-54/),不再写工作区外;子智能体停用(规则入 todo)。
+- 引擎 4 文件与 lt_code.js 未改动。详见 tests/2026-11-26-19-41-54_cc/。
