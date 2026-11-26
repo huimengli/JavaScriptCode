@@ -30,11 +30,11 @@
     <label><input type="checkbox" id="mouseOn" /> 鼠标操作(左键旋转 / 右键移动)</label>
     <label>模型 <select id="modelSel">
         <option value="" selected="selected">无(默认cube)</option>
-        <option value="../item/PseudoThreeD/Loader/models/cow.obj">cow.obj(5804面)</option>
-        <option value="../item/PseudoThreeD/Loader/models/beast.obj">beast.obj(64618面)</option>
-        <option value="../item/PseudoThreeD/Loader/models/Fox.glb">Fox.glb(576面)</option>
-        <option value="../item/PseudoThreeD/Loader/samples/cube.obj">cube.obj(12面)</option>
-        <option value="../item/PseudoThreeD/Loader/samples/cube.glb">cube.glb(12面)</option>
+        <option value="cow.obj">cow.obj(5804面)</option>
+        <option value="beast.obj">beast.obj(64618面)</option>
+        <option value="Fox.glb">Fox.glb(576面)</option>
+        <option value="cube.obj">cube.obj(12面)</option>
+        <option value="cube.glb">cube.glb(12面)</option>
     </select></label>
     <label>本地文件 <input type="file" id="modelFile" accept=".obj,.glb" /></label>
     <label>面数预算 <select id="triBudget">
@@ -262,24 +262,61 @@ function removeModel() {
     }
 }
 
-function loadFromUrl(url) {
-    var isGlb = /\.glb(\?|#|$)/i.test(url);
-    setStatusModel("模型:加载中 " + url.split("/").pop());
-    if (isGlb) {
-        fetch(url).then(function (res) {
-            if (res.ok !== true) { throw new Error("HTTP " + res.status); }
-            return res.arrayBuffer();
-        }).then(function (buf) {
-            addModel(Loader.parseGlb(buf), url.split("/").pop());
-        }).catch(function (e) { setStatusModel("模型加载失败:" + e.message); });
-    } else {
-        fetch(url).then(function (res) {
-            if (res.ok !== true) { throw new Error("HTTP " + res.status); }
-            return res.text();
-        }).then(function (t) {
-            addModel(Loader.parseObj(t), url.split("/").pop());
-        }).catch(function (e) { setStatusModel("模型加载失败:" + e.message); });
+/**预置模型 -> .data.js(用 <script> 注入:file:// 协议下 fetch/XHR 被浏览器禁止,script 标签不受此限制)
+ * 注册表约定见 Loader/samples/make_preset_data.js:window.__PTD_PRESET[name] = {encoding:'text'|'b64', data}
+ */
+var PRESET_SRC = {
+    'cow.obj': '../item/PseudoThreeD/Loader/models/cow.obj.data.js',
+    'beast.obj': '../item/PseudoThreeD/Loader/models/beast.obj.data.js',
+    'Fox.glb': '../item/PseudoThreeD/Loader/models/Fox.glb.data.js',
+    'cube.obj': '../item/PseudoThreeD/Loader/models/cube.obj.data.js',
+    'cube.glb': '../item/PseudoThreeD/Loader/models/cube.glb.data.js'
+};
+
+function loadScript(src, cb) {
+    var s = document.createElement('script');
+    s.onload = function () { cb(true); };
+    s.onerror = function () { cb(false); };
+    s.src = src;
+    document.head.appendChild(s);
+}
+
+/**注册表里的模型 -> 解析 -> 入场景(b64 走 base64 解码成 Uint8Array 再 parseGlb)
+ */
+function addPresetModel(name) {
+    var e = window.__PTD_PRESET == null ? null : window.__PTD_PRESET[name];
+    if (e == null) {
+        setStatusModel('模型加载失败:注册表里没有 ' + name);
+        return;
     }
+    if (e.encoding === 'b64') {
+        var bin = atob(e.data);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { arr[i] = bin.charCodeAt(i); }
+        addModel(Loader.parseGlb(arr), name);
+    } else {
+        addModel(Loader.parseObj(e.data), name);
+    }
+}
+
+function loadPreset(name) {
+    var src = PRESET_SRC[name];
+    if (src == null) {
+        setStatusModel('模型:未知预置 ' + name);
+        return;
+    }
+    if (window.__PTD_PRESET != null && window.__PTD_PRESET[name] != null) {
+        addPresetModel(name);
+        return;
+    }
+    setStatusModel('模型:加载中 ' + name);
+    loadScript(src, function (ok) {
+        if (ok !== true) {
+            setStatusModel('模型加载失败:脚本注入失败 ' + src);
+            return;
+        }
+        addPresetModel(name);
+    });
 }
 
 function loadFromFile(file) {
@@ -356,7 +393,7 @@ lt_code.onload = function(){
             if (this.value === "") {
                 removeModel();
             } else {
-                loadFromUrl(this.value);
+                loadPreset(this.value);
             }
         });
         document.getElementById("modelFile").addEventListener("change", function () {
