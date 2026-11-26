@@ -8,6 +8,16 @@
 - constraint 记录:lt_code.js / item\pseudoThreeD.js untouched (verified via git status:only folder files added)。
 - 未 push:local commit only。
 
+## session 2026-11-26-17-38-26 — demo.html → testPage\PseudoThreeD_AI.html
+
+- 需求:demo.html 移入 `testPage\` 并改名 `PseudoThreeD_AI.html`(records/2026-11-26-17-38-26.md,todo 已勾选)。
+- 已执行:新文件 `testPage\PseudoThreeD_AI.html`(UTF-8,无 BOM,46 行);删除 `item\PseudoThreeD\demo.html`。
+- 已 fixed 相对路径(L9-13):`../../lt_code.js` → `../lt_code.js`;`{core,math,objects,renderer}.js` → `../item/PseudoThreeD/*.js`(否则 testPage\ 下 404)。
+- verification test 3 轮(用户未要求 20 轮):轮 1 PASS(文件/编码),轮 2 PASS(路径解析),轮 3 引擎加载 PASS / 页面自启动 FAIL —— 启动守卫 `if (ISINIT === true)` 与 `E.init()` 互为前置,页面永不绘制;对照(守卫改 `if (!ready)`)得 2,516,540 条绘制指令。缺陷为移动前既有,非本次引入。详见 tests/2026-11-26-17-38-26_cc/。
+- 已 update:README.md(使用章节 + 已知缺陷)、tree.md(重建)、tests/opinion.md(累积)、need_user.md(Q1)。
+- 阻塞:need_user.md Q1(是否授权修复启动守卫)status=wait;相关修复任务不推进。
+- Git:本地 commit only,未 push(见下表)。
+
 ## Git Commit Records
 
 | time | branch | hash | message | remote |

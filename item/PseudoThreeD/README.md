@@ -38,7 +38,9 @@ cube.Tobject.setEulerAngle(new E.vector3(30, 45, 0));
 E.render();
 ```
 
-`demo.html`:打开在浏览器(需 same-folder `../../lt_code.js`;page UTF-8)。旋转时 cube + 独立时 Tline,50 ms 时 interval。
+`testPage\PseudoThreeD_AI.html`(2026-11-26 由本文件夹 `demo.html` 移入 `testPage\` 并改名;page UTF-8,引用 `../lt_code.js` + `../item/PseudoThreeD/{core,math,objects,renderer}.js`)。设计意图:旋转 cube + 独立 Tline,50 ms interval。
+
+已知缺陷(2026-11-26-17-38-26 发现,见 need_user.md Q1):页面启动守卫为循环条件 —— 只在 `ISINIT === true` 时调用 `E.init()`,而 `ISINIT` 只有 `E.init()` 之后才为 true,浏览器打开后画布空白;引擎本身经 Node 验证正常(对照实验:守卫改 `if (!ready)` 后 2,516,540 条绘制指令)。修复待用户授权。
 
 ## Verification harness(Node,无浏览器)
 
