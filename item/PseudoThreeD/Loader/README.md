@@ -1,0 +1,33 @@
+# Loader — 模型加载器(.obj / .glb)
+
+- 时间:2026-11-26-19-41-54(需求:项目原本不支持模型加载,新增 Loader 支持 obj 与 glb)
+- 命名空间:`lt_code.PseudoThreeD.Loader`;ES5 风格,无第三方依赖,无箭头函数。
+- 加载顺序:`core.js -> math.js -> objects.js -> renderer.js -> Loader/objLoader.js -> Loader/glbLoader.js`
+- 引擎 4 文件未改动:Loader 只产出引擎已有的 `Tobject`(points + surface),`render()` 与 `sceneTargets()` 直接可用。
+
+## API
+
+| 函数 | 说明 |
+| --- | --- |
+| `Loader.parseObj(text, opts)` | 解析 .obj 文本 → `{name, points:[{x,y,z}], faces:[[i0,i1,i2]], faceColors, stats:{vertices,faces,triangles}}`;支持 `v`、`f`(1基/负索引、`a/b/c`、`a//c`)、多边形扇形三角化、注释、CRLF;`vn/vt/g/s/usemtl` 结构读取但不渲染 |
+| `Loader.parseGlb(bytes, opts)` | 解析 GLB(12字节头 + JSON chunk + BIN chunk),节点层级深度优先累计 TRS/矩阵烘焙进顶点,POSITION + indices(Uint8/16/32),非索引 primitive 允许,材质 `baseColorFactor` → `#rrggbb` |
+| `Loader.toTobject(model, opts)` | 生成 `Tobject`(面色进 `tobj.surface`,以父UUID形式注册,不独立注册避免重复画);opts:`{yFlip:默认true, scale:1, center:true, color:null, maxTriangles:0=全部, markers:默认true}` |
+| `Loader.load(url, opts)` / `loadObjUrl` / `loadGlbUrl` | fetch → 解析 → Tobject,按扩展名分派(大小写不敏感) |
+
+## 关键设计
+
+- **y 轴**:OBJ/GLB 是 Y-up,引擎画布 y 向下 → `yFlip` 默认取负 y,使模型 upright。
+- **注册方式**:`new Tsurface(tobj.UUID, color, pA, pB, pC)`(父UUID形式)→ 不进入 `PTD.surface` 独立注册表,`sceneTargets()` 只画一次(实测 `PTD.surface` 增 0、`PTD.objects` 增 1)。
+- **maxTriangles**:大模型面数预算(取前 N 个三角),用于保住帧率(实测 cow 全部 5804 面 18 fps,预算 2000 → 58 fps)。
+- **markers:false**:`Tobject.points` 留空 → 跳过逐顶点 `arc+fill` 标记(2903 顶点/帧 → 0),大模型必用。
+- **GLB chunk 类型判定用 4 字节 ASCII**(「JSON」「BIN」,尾部空格/NUL 都剥掉):规范里的 LE 整数很容易写反(实测 Fox.glb 是 `0x4e4f534a`/`0x4e4942`),字符串比较最稳。
+
+## 不支持(本阶段明确范围)
+
+- 贴图(纹理)、蒙皮/skinning、动画(播放)、morph target、稀疏 accessor、正交相机;面为平面着色(flat),光照沿用页面的逐通道乘。
+- GLB 只读 rest pose(节点静态 TRS),不采样动画通道。
+
+## 样例
+
+- `samples/cube.obj`(8 顶点 6 面 → 12 三角)、`samples/pyramid.obj`(5 顶点 5 面 → 6 三角,含四边形扇形拆分)、`samples/cube.glb`(`make_cube_glb.js` 生成,1004 字节,材质 #3399e6)。
+- `models/`(用户提供,已复制入工作区):`cow.obj`(2903 顶点 / 5804 三角)、`beast.obj`(32311 顶点 / 32364 面 → 64618 三角)、`Fox.glb`(26 节点 / 1728 顶点 / 576 三角)。

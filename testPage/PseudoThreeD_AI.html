@@ -9,9 +9,10 @@
     #ui { position: fixed; top: 12px; right: 12px; background: rgba(255, 255, 255, 0.9); border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; }
     #ui label { display: block; margin: 6px 0; }
     #ui input[type=color] { width: 60px; height: 26px; vertical-align: middle; }
-    #ui select { width: 120px; }
+    #ui select { width: 140px; }
     #fpsVal { margin-top: 6px; font-size: 13px; color: #36c; }
     #status { margin-top: 8px; color: #555; font-size: 13px; }
+    #modelStatus { margin-top: 6px; color: #555; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -27,7 +28,26 @@
     </select></label>
     <label><input type="checkbox" id="fpsOn" /> FPS 显示器</label>
     <label><input type="checkbox" id="mouseOn" /> 鼠标操作(左键旋转 / 右键移动)</label>
+    <label>模型 <select id="modelSel">
+        <option value="" selected="selected">无(默认cube)</option>
+        <option value="../item/PseudoThreeD/Loader/models/cow.obj">cow.obj(5804面)</option>
+        <option value="../item/PseudoThreeD/Loader/models/beast.obj">beast.obj(64618面)</option>
+        <option value="../item/PseudoThreeD/Loader/models/Fox.glb">Fox.glb(576面)</option>
+        <option value="../item/PseudoThreeD/Loader/samples/cube.obj">cube.obj(12面)</option>
+        <option value="../item/PseudoThreeD/Loader/samples/cube.glb">cube.glb(12面)</option>
+    </select></label>
+    <label>本地文件 <input type="file" id="modelFile" accept=".obj,.glb" /></label>
+    <label>面数预算 <select id="triBudget">
+        <option value="0" selected="selected">全部</option>
+        <option value="2000">2000</option>
+        <option value="6000">6000</option>
+        <option value="20000">20000</option>
+    </select></label>
+    <label><input type="checkbox" id="markersOn" /> 模型点标记(逐顶点红点,关闭更省)</label>
+    <label><input type="checkbox" id="fitOn" checked="checked" /> 模型自适应尺寸(缩放到约300单位)</label>
+    <button id="unloadModel" type="button">卸载模型</button>
     <div id="fpsVal"></div>
+    <div id="modelStatus">模型:无</div>
     <div id="status">状态:未初始化</div>
 </div>
 <script src="../lt_code.js"></script>
@@ -35,10 +55,13 @@
 <script src="../item/PseudoThreeD/math.js"></script>
 <script src="../item/PseudoThreeD/objects.js"></script>
 <script src="../item/PseudoThreeD/renderer.js"></script>
+<script src="../item/PseudoThreeD/Loader/objLoader.js"></script>
+<script src="../item/PseudoThreeD/Loader/glbLoader.js"></script>
 <script>
 var ready = false;
 var started = false;
 var E = null;
+var Loader = null;
 var light = "#ffffff";
 var bg = "#f8f8f8";
 var rotMode = "xy";
@@ -48,9 +71,17 @@ var rotX = 0, rotY = 0, rotZ = 0;
 var userRotX = 0, userRotY = 0;
 var pos = { x: 0, y: 0 };
 var cube = null;
+var modelObj = null;
+var lastModel = null;
+var lastName = null;
+var budget = 0;
+var markersOn = false;
+var fitOn = true;
 var dragging = 0;
 var lastX = 0, lastY = 0;
 var frames = 0, windowStart = 0, fps = 0;
+var lightDirty = true;
+var rafLast = 0;
 
 var NAMED = { black: [0, 0, 0], red: [255, 0, 0], white: [255, 255, 255], green: [0, 128, 0] };
 
@@ -62,7 +93,7 @@ function toRgb(s) {
         var n = parseInt(h, 16);
         return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
-    var m = /^rgb((d+),s*(d+),s*(d+))$/.exec(s);
+    var m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(s);
     if (m != null) { return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)]; }
     return NAMED[s.toLowerCase()] || [255, 255, 255];
 }
@@ -104,7 +135,7 @@ function nowMs() {
     return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
 }
 
-/**FPS:每满 1 s 统计一次;开关关闭时不显示(仍计数由开关决定)*/
+/**FPS:每满 1 s 统计一次;开关关闭时不显示*/
 function tickFps() {
     if (!fpsOn) { return; }
     var t = nowMs();
@@ -119,18 +150,22 @@ function tickFps() {
 }
 
 function render() {
-    applyLight();
+    if (lightDirty) {
+        applyLight();
+        lightDirty = false;
+    }
     E.render();
     frames++;
     tickFps();
 }
 
-/**自增量由旋转模式决定(关闭=0),再叠加鼠标用户角度*/
-function stepRotation() {
-    if (rotMode === "x") { rotX += 2; }
-    else if (rotMode === "y") { rotY += 1; }
-    else if (rotMode === "z") { rotZ += 1; }
-    else if (rotMode === "xy") { rotX += 2; rotY += 1; }
+/**自增量由旋转模式决定(关闭=0),按 dt 秒缩放(基准 50ms/帧时 +2,+1),再叠加鼠标用户角度*/
+function stepRotation(dt) {
+    var steps = dt * 20;
+    if (rotMode === "x") { rotX += 2 * steps; }
+    else if (rotMode === "y") { rotY += 1 * steps; }
+    else if (rotMode === "z") { rotZ += 1 * steps; }
+    else if (rotMode === "xy") { rotX += 2 * steps; rotY += 1 * steps; }
     applyPose();
 }
 
@@ -168,6 +203,102 @@ function onContext(e) {
     if (mouseOn && typeof e.preventDefault === "function") { e.preventDefault(); }
 }
 
+/**rAF 渲染循环:50ms setInterval(=20fps)的替代;tab 隐藏时 dt 上限 0.25s 防角度突跳*/
+function rafLoop() {
+    var t = nowMs();
+    var dt = rafLast === 0 ? 0 : (t - rafLast) / 1000;
+    rafLast = t;
+    if (dt > 0.25) { dt = 0; }
+    if (dt > 0) { stepRotation(dt); }
+    render();
+    requestAnimationFrame(rafLoop);
+}
+
+/**模型原始包围盒最大边长,用于自适应缩放*/
+function rawMaxDim(model) {
+    var m = 0;
+    for (var i = 0; i < model.points.length; i++) {
+        var p = model.points[i];
+        if (Math.abs(p.x) > m) { m = Math.abs(p.x); }
+        if (Math.abs(p.y) > m) { m = Math.abs(p.y); }
+        if (Math.abs(p.z) > m) { m = Math.abs(p.z); }
+    }
+    return m * 2;
+}
+
+function setStatusModel(txt) {
+    document.getElementById("modelStatus").textContent = txt;
+}
+
+/**把解析好的模型挂进场景(先卸载旧模型);面数预算/点标记/自适应按当前UI*/
+function addModel(model, srcName) {
+    removeModel();
+    lastModel = model;
+    lastName = srcName;
+    var s = 1;
+    if (fitOn) {
+        var dim = rawMaxDim(model);
+        if (dim > 0) { s = 300 / dim; }
+    }
+    modelObj = Loader.toTobject(model, { scale: s, markers: markersOn, maxTriangles: budget });
+    recordBase(modelObj);
+    var st = model.stats;
+    setStatusModel("模型:" + srcName + " 顶点" + st.vertices + " 三角" + st.triangles + " 已渲染面" + modelObj.surface.length + " scale=" + Math.round(s * 100) / 100 + (budget > 0 ? " 预算" + budget : ""));
+    render();
+}
+
+function rebuildModel() {
+    if (lastModel != null) {
+        addModel(lastModel, lastName);
+    }
+}
+
+/**从registry移除:引擎sceneTargets按objects注册表取,删键即消失*/
+function removeModel() {
+    if (modelObj != null) {
+        delete E.objects[modelObj.UUID];
+        modelObj = null;
+        setStatusModel("模型:无");
+    }
+}
+
+function loadFromUrl(url) {
+    var isGlb = /\.glb(\?|#|$)/i.test(url);
+    setStatusModel("模型:加载中 " + url.split("/").pop());
+    if (isGlb) {
+        fetch(url).then(function (res) {
+            if (res.ok !== true) { throw new Error("HTTP " + res.status); }
+            return res.arrayBuffer();
+        }).then(function (buf) {
+            addModel(Loader.parseGlb(buf), url.split("/").pop());
+        }).catch(function (e) { setStatusModel("模型加载失败:" + e.message); });
+    } else {
+        fetch(url).then(function (res) {
+            if (res.ok !== true) { throw new Error("HTTP " + res.status); }
+            return res.text();
+        }).then(function (t) {
+            addModel(Loader.parseObj(t), url.split("/").pop());
+        }).catch(function (e) { setStatusModel("模型加载失败:" + e.message); });
+    }
+}
+
+function loadFromFile(file) {
+    var fr = new FileReader();
+    var name = file.name;
+    setStatusModel("模型:读取中 " + name);
+    if (/\.glb$/i.test(name)) {
+        fr.onload = function () {
+            try { addModel(Loader.parseGlb(fr.result), name); } catch (e) { setStatusModel("模型加载失败:" + e.message); }
+        };
+        fr.readAsArrayBuffer(file);
+    } else {
+        fr.onload = function () {
+            try { addModel(Loader.parseObj(fr.result), name); } catch (e) { setStatusModel("模型加载失败:" + e.message); }
+        };
+        fr.readAsText(file);
+    }
+}
+
 lt_code.onload = function(){
     lt_code.init("PTD");
     lt_code.variable.addRun(function () {
@@ -197,6 +328,7 @@ lt_code.onload = function(){
         recordBase(line);
         document.getElementById("lightColor").addEventListener("input", function () {
             light = this.value;
+            lightDirty = true;
             render();
         });
         document.getElementById("bgColor").addEventListener("input", function () {
@@ -219,15 +351,43 @@ lt_code.onload = function(){
             dragging = 0;
             document.getElementById("status").textContent = "鼠标操作:" + (mouseOn ? "开(左键旋转/右键移动)" : "关");
         });
+        Loader = E.Loader;
+        document.getElementById("modelSel").addEventListener("change", function () {
+            if (this.value === "") {
+                removeModel();
+            } else {
+                loadFromUrl(this.value);
+            }
+        });
+        document.getElementById("modelFile").addEventListener("change", function () {
+            if (this.files.length > 0) {
+                loadFromFile(this.files[0]);
+            }
+        });
+        document.getElementById("triBudget").addEventListener("change", function () {
+            budget = parseInt(this.value, 10) || 0;
+            rebuildModel();
+        });
+        document.getElementById("markersOn").addEventListener("change", function () {
+            markersOn = this.checked === true;
+            rebuildModel();
+        });
+        document.getElementById("fitOn").addEventListener("change", function () {
+            fitOn = this.checked === true;
+            rebuildModel();
+        });
+        document.getElementById("unloadModel").addEventListener("click", function () {
+            removeModel();
+            document.getElementById("modelSel").value = "";
+            render();
+        });
         E.cas.addEventListener("mousedown", onDown);
         E.cas.addEventListener("mousemove", onMove);
         E.cas.addEventListener("mouseup", onUp);
         E.cas.addEventListener("mouseleave", onUp);
         E.cas.addEventListener("contextmenu", onContext);
-        setInterval(function () {
-            stepRotation();
-            render();
-        }, 50);
+        /**性能优化:50ms setInterval(=20fps) -> requestAnimationFrame + delta-time*/
+        rafLoop();
         return true;
     });
 }
