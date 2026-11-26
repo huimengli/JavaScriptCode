@@ -38,3 +38,7 @@
     - [x] canvas wheel 缩放模型(×1.1/格,0.02~50,写 transform.scale;实测 1.611/回 1,Node 线性 80→160→40)
     - [x] #refLineOn 开关 + 答复:绿线是页面独立参考线 Tline(#0a0, y=-160, z=250),绿像素 378→0→376
     - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-22-04-47 鼠标操作/自转作用到当前激活对象(模型优先,无模型时 cube)(→ records/2026-11-26-22-04-47.md)
+    - [x] activeObj() + applyPose() 改写激活对象(实测模型 euler +>25、pos +50、自转 40°/s+20°/s)
+    - [x] UI 标签 + 状态行作用目标(鼠标旋转→cow.obj),README 已更新
+    - [x] 3 轮验证全 PASS(真实拖拽/自转/卸载回 cube/缩放共存)+ 本地 commit(hash 见 progress.md)

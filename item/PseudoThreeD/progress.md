@@ -66,6 +66,14 @@
 - 工具限制:`dsh_browser_scroll` 不产生 DOM wheel 事件(画布/文档 wheel 计数 0),故滚轮用 `dispatchEvent(new WheelEvent)` 验证同一监听器路径。
 - 已 update:README.md(UI + 绿线说明)、tree.md(重建)、tests/opinion.md(累积)、todo.md(勾选)、records/2026-11-26-21-38-11.md(结果)。
 - 未 push:local commit only(见下表)。
+## session 2026-11-26-22-04-47 — 鼠标与自转作用到当前激活对象(模型优先)
+
+- 需求(用户 2026-11-26,records/2026-11-26-22-04-47.md):「鼠标操作不能操作加载的模型吗?」
+- 根因:`applyPose()` 只写 `cube.Tobject`(角度+位置),模型是独立 Tobject 从不被写;模型加载后 cube 自动隐藏 → 拖拽作用在看不见对象上。
+- 已执行:页面加 `activeObj()`(模型优先)与 `applyPose()` 写激活对象(引擎无改动);左键旋转/右键移动/自转都作用模型,卸载后回到 cube;状态行显示作用目标;`activeName()` 改用 `lastName`(Loader 默认名 `"obj"` 不直观)。
+- verification test 3 轮(用户未要求 20 轮):轮 1 PASS(真实拖拽 euler +>25、右键 pos +50、bbox 462→491、cube 冻结);轮 2 PASS(自转 40°/s+20°/s、关闭冻结、缩放 1.331 时角度保持、卸载后 cube 继续自转);轮 3 PASS(activeName cube→cow.obj→Fox.glb→cube、引擎 diff 空、fetch 0);console 全程 0。详见 tests/2026-11-26-22-04-47_cc/。
+- 已 update:README.md(鼠标作用目标 + 共享状态说明)、tree.md(重建)、tests/opinion.md(累积)、todo.md(勾选)、records/2026-11-26-22-04-47.md(结果)。
+- 未 push:local commit only(见下表)。
 ## Git Commit Records
 
 | time | branch | hash | message | remote |
@@ -84,3 +92,5 @@
 | 2026-11-26-21-41-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record file:// fix commit hash, Loader README preset registry, rebuild tree, 3 rounds tests | 未 push(local only) |
 | 2026-11-26-21-53-00 | future/AI_PseudoThreeD | ade3aa25bc8c98852c6a75955d0fdc753c718e0d | feat(AI): hide demo cube when a model loads, wheel zoom for models, reference line toggle | 未 push(local only) |
 | 2026-11-26-21-53-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record cube-hide/wheel-zoom commit hash, README UI + reference line answer, rebuild tree, 3 rounds tests | 未 push(local only) |
+| 2026-11-26-22-17-30 | future/AI_PseudoThreeD | 39aeb1c1431df0a174a441e22575ee5c1aad9bfa | feat(AI): mouse drag and auto rotation drive the active object (loaded model first, cube otherwise) | 未 push(local only) |
+| 2026-11-26-22-18-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record active-object commit hash, README mouse target, rebuild tree, 3 rounds tests | 未 push(local only) |

@@ -45,3 +45,10 @@
 - 轮 3 PASS:引擎 scale 逐轴乘线性(80/160/40),引擎 4 文件 diff 空,页面 `fetch(` 0;工具 `dsh_browser_scroll` 不产生 DOM wheel 事件(画布/文档计数 0),故用 `dispatchEvent(new WheelEvent)` 走同一监听器验证。
 - 答复:绿线是页面自带的独立参考线(`Tline` 基色 `#0a0`,y=-160,z=250),现在可用 `#refLineOn` 隐藏。
 - 引擎与 lt_code.js 未改动。详见 tests/2026-11-26-21-38-11_cc/。
+## 2026-11-26-22-15-00 — 鼠标与自转作用到激活对象(模型优先),3 verification rounds
+
+- 根因:`applyPose()` 只写 `cube.Tobject`,模型是独立 Tobject 从不被写;模型加载后 cube 隐藏 → 拖拽作用在看不见对象上。
+- 修复:页面 `activeObj()`(模型优先,无模型 cube)+ `applyPose()` 写激活对象;`activeName()` 用 `lastName`(Loader 默认名 `"obj"` 不直观)。引擎无改动。
+- 轮 1 PASS:真实左键拖拽 modelEuler +>25,右键拖拽 modelPos [0,0]→[50,0],bbox 右边界 462→491,cube 冻结;轮 2 PASS:模型自转 40°/s+20°/s,关闭冻结,缩放 1.331 时角度保持,卸载后 cube 继续自转;轮 3 PASS:activeName cube→cow.obj→Fox.glb→cube,引擎 diff 空,fetch 0;console 全程 0。
+- 工具限制如实记录:`dsh_browser_drag` 无 button 参数(右键拖拽需合成事件);mousemove 必须派到 canvas(页面监听器在 `E.cas`,派到 document 无效)。
+- 共享状态:角度/位置模型与 cube 共用,切换后延续(README 已记)。详见 tests/2026-11-26-22-04-47_cc/。
