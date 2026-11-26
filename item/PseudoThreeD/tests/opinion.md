@@ -31,3 +31,10 @@
 - 性能:50ms setInterval(20 fps)→ requestAnimationFrame + delta-time(实测 60 fps,≥ 25 达标);光照重算改为脏标记(仅光照变化时逐面重着色)。
 - 规则:验证产物只写工作区内(verify/2026-11-26-19-41-54/),不再写工作区外;子智能体停用(规则入 todo)。
 - 引擎 4 文件与 lt_code.js 未改动。详见 tests/2026-11-26-19-41-54_cc/。
+## 2026-11-26-21-36-00 — 修复 file:// 下无法加载模型(fetch 被禁 → script 注入),3 verification rounds
+
+- 根因:预置模型用 `fetch` 读工作区模型,`file://` 协议下浏览器禁止(状态行『模型加载失败:…』)。
+- 修复:`make_preset_data.js` 生成 `Loader/models/<name>.data.js`(`window.__PTD_PRESET[name] = {encoding:'text'|'b64',data}`),页面 `<script>` 注入 + `atob` 解码后走 parseObj/parseGlb;本地文件走 FileReader(协议无关)。页面 fetch 调用降为 0。
+- 轮 1 PASS(5 预置模型注入加载,数值命中;beast 全量 fps 1,预算2000 60);轮 2 PASS(5 data.js 逐字节一致 + 解析等价);轮 3 PASS(文件选择 pyramid.obj/Fox.glb + 卸载,61 fps,console 0)。
+- 附带澄清:cube 预置 geomPixels 62500 是画布 13%(此前我误算为整幅画布),因模型 cube 自适应到 ±150 单位大于页面 cube ±60。
+- 引擎与 lt_code.js 未改动;产物全部在工作区内。详见 tests/2026-11-26-21-22-58_cc/。

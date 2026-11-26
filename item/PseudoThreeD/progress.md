@@ -48,6 +48,14 @@
 - verification test 3 轮(用户未要求 20 轮):轮 1 PASS(obj 数值全命中);轮 2 PASS(Fox 1728/576、cube.glb 8/12 #3399e6、beast 281 ms、magic 拒绝);轮 3 PASS(toTobject 注册/包围盒/yFlip/maxTriangles 精确 + 浏览器帧率/卸载复原)。详见 tests/2026-11-26-19-41-54_cc/。
 - 已 update:README.md(Loader 章节 + 帧率实测)、tree.md(重建)、tests/opinion.md(累积)、verify/README(归档说明修正)、todo.md(勾选)、records/2026-11-26-19-41-54.md(结果)。
 - 未 push:local commit only(见下表)。
+## session 2026-11-26-21-22-58 — 修复 file:// 打开页面无法加载模型
+
+- 需求(用户 2026-11-26):「通过 file:///…/testPage/PseudoThreeD_AI.html 打开的无法加载模型」(records/2026-11-26-21-22-58.md)。
+- 根因:预置模型走 `fetch("../item/PseudoThreeD/Loader/models/…")`,`file://` 协议下浏览器禁止 fetch/XHR(抛 `TypeError: Failed to fetch`)→ 预置模型必失败;浏览器工具亦不能开 file:// 验证。
+- 已执行:① 新增 `Loader/samples/make_preset_data.js` 生成 5 个 `Loader/models/<name>.data.js`(预置注册表,text/base64,全部写在工作区内);② 页面预置模型改 `<script>` 注入(`PRESET_SRC`/`loadScript`/`loadPreset`/`addPresetModel`,`atob` 解码后 parseGlb),页面 `fetch(` 降为 0;本地文件走 FileReader(协议无关)。引擎 4 文件与 lt_code.js 未改动。
+- verification test 3 轮(用户未要求 20 轮):轮 1 PASS(5 预置模型注入加载数值命中,console 0);轮 2 PASS(data.js 逐字节一致 + 解析等价);轮 3 PASS(文件选择 pyramid.obj/Fox.glb + 卸载,61 fps,console 0)。详见 tests/2026-11-26-21-22-58_cc/。
+- 已 update:README.md(file:// 兼容说明)、Loader/README.md(预置注册表章节)、tree.md(重建)、tests/opinion.md(累积)、todo.md(勾选)、records/2026-11-26-21-22-58.md(结果)。
+- 未 push:local commit only(见下表)。
 ## Git Commit Records
 
 | time | branch | hash | message | remote |
@@ -62,3 +70,5 @@
 | 2026-11-26-19-16-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record feature commit hash in progress | 未 push(local only) |
 | 2026-11-26-21-02-00 | future/AI_PseudoThreeD | 991f8c6796503b9ed5acabf1ad5d479d7042fa2f | feat(AI): rAF render loop (60 fps) and OBJ/GLB model loader UI with Loader/objLoader+glbLoader | 未 push(local only) |
 | 2026-11-26-21-02-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record loader/perf commit hash, rebuild tree, Loader README + verify rule, 3 rounds tests | 未 push(local only) |
+| 2026-11-26-21-41-00 | future/AI_PseudoThreeD | 1d19dfd70d0ab8abc9425d56662b8b2b6dd1a8a1 | fix(AI): load preset models via script injection so the page works under file:// | 未 push(local only) |
+| 2026-11-26-21-41-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record file:// fix commit hash, Loader README preset registry, rebuild tree, 3 rounds tests | 未 push(local only) |

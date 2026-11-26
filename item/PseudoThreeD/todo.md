@@ -29,3 +29,7 @@
     - [x] 示例模型(samples + models 3 个真实模型)+ 页面模型 UI(预置/本地文件/面数预算/点标记/自适应/卸载)
     - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
 - [x] 2026-11-26-20-30-00 规则:不允许使用子智能体(所有工作由本 Agent 直接完成;本次已停止子智能体 6e3d276d,其产物由本 Agent 接管校验)
+- [x] 2026-11-26-21-22-58 修复:file:// 打开页面无法加载模型(fetch 被 file 协议禁止)(→ records/2026-11-26-21-22-58.md)
+    - [x] make_preset_data.js 生成 5 个 models/*.data.js(189005/3433276/217240/563/1445 B,全在工作区内)
+    - [x] 页面预置模型改 `<script>` 注入(页面 fetch 调用降为 0),本地文件走 FileReader;file:// 打开可用
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)

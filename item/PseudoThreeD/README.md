@@ -55,6 +55,8 @@ E.render();
 - API:`Loader.parseObj(text,opts)` / `Loader.parseGlb(bytes,opts)`(→ `{name,points,faces,faceColors,stats}`)、`Loader.toTobject(model,opts)`(opts `{yFlip:默认true,scale,center,color,maxTriangles,markers}`)、`Loader.load(url,opts)` / `loadObjUrl` / `loadGlbUrl`。详见 [Loader/README.md](<item/PseudoThreeD/Loader/README.md>)。
 - 支持范围:obj 的 `v`/`f`(1 基、负索引、`a/b/c`、`a//c`、多边形扇形三角化)、`usemtl` 颜色(需外部 mtl 传入);glb 的 12 字节头 + JSON/BIN chunk(4 字节 ASCII 判定)、POSITION/indices、节点层级 TRS 烘焙、`baseColorFactor` 颜色。不支持贴图、蒙皮、动画播放、morph、稀疏 accessor(面为平面着色)。
 - 页面模型区:预置 `models/cow.obj`(2903 顶点/5804 三角)、`models/beast.obj`(32311/64618)、`models/Fox.glb`(1728/576)+ 本地文件 + 面数预算 + 点标记 + 自适应尺寸(缩放到约 300 单位)+ 卸载。
+- **file:// 兼容(2026-11-26-21-22-58)**:预置模型不再用 `fetch`(`file://` 协议下浏览器禁止 fetch/XHR,曾导致『无法加载模型』),改由 `samples/make_preset_data.js` 生成 `Loader/models/<name>.data.js` 注册表 + 页面 `<script>` 注入(协议无关),`b64` 用 `atob` 解码后 `parseGlb`;本地文件走 `FileReader`。页面内 `fetch(` 调用降为 0。
+- 直接双击/用 `file:///C:/Users/楼听/Desktop/git/JavaScriptCode/testPage/PseudoThreeD_AI.html` 打开即可加载模型(模型源文件改动后需重跑 `node item/PseudoThreeD/Loader/samples/make_preset_data.js` 重新生成 data.js)。
 - 实测帧率:默认(cube)60;Fox.glb 576 面 60;cow 预算 2000 → 58;beast 预算 2000 → 60;cow 全量 5804 → 18;beast 预算 20000 → 12;beast 全量约 2(Canvas2D painter 逐面 fill 的固有代价,用面数预算保 fps ≥ 25)。开启引擎背面剔除反而降帧(cow 全量 18 → 9),故不作默认优化。
 - 验证产物(截图/导出图)全部写入工作区内 `verify/<时间>/`,不写工作区外(用户 2026-11-26 规则)。
 > 历史:2026-11-26-17-38-26 曾发现页面启动守卫为循环条件(画布空白,引擎本身正常),登记于 need_user.md Q1;2026-11-26-17-54-43 已按用户授权修复(见上),Q1 status=done。

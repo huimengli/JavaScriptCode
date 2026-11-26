@@ -22,6 +22,12 @@
 - **markers:false**:`Tobject.points` 留空 → 跳过逐顶点 `arc+fill` 标记(2903 顶点/帧 → 0),大模型必用。
 - **GLB chunk 类型判定用 4 字节 ASCII**(「JSON」「BIN」,尾部空格/NUL 都剥掉):规范里的 LE 整数很容易写反(实测 Fox.glb 是 `0x4e4f534a`/`0x4e4942`),字符串比较最稳。
 
+## file:// 协议下的预置模型(2026-11-26-21-22-58)
+
+- `fetch`/`XHR` 在 `file://` 协议下被浏览器禁止(`TypeError: Failed to fetch`),故页面预置模型**不能用 fetch**;`<script src>` 标签在 file:// 下不受此限制。
+- 因此预置模型由 `samples/make_preset_data.js` 生成 `models/<name>.data.js`:`window.__PTD_PRESET[name] = {encoding:'text'|'b64', data:<string>}`(文本 JSON.stringify 转义,GLB base64);页面 `loadPreset()` 注入脚本后读注册表(`b64` → `atob` → `Uint8Array` → `parseGlb`)。
+- 现有产物(工作区内):`cow.obj.data.js` 189005 B、`beast.obj.data.js` 3433276 B、`Fox.glb.data.js` 217240 B、`cube.obj.data.js` 563 B、`cube.glb.data.js` 1445 B;源模型改动后重跑 `node item/PseudoThreeD/Loader/samples/make_preset_data.js` 重新生成。
+- 本地文件选择(`input[type=file]` + `FileReader`)不受 fetch 限制,file:// 与 http:// 都可用。
 ## 不支持(本阶段明确范围)
 
 - 贴图(纹理)、蒙皮/skinning、动画(播放)、morph target、稀疏 accessor、正交相机;面为平面着色(flat),光照沿用页面的逐通道乘。
