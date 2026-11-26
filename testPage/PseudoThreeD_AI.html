@@ -27,7 +27,7 @@
         <option value="xy" selected="selected">绕XY</option>
     </select></label>
     <label><input type="checkbox" id="fpsOn" /> FPS 显示器</label>
-    <label><input type="checkbox" id="mouseOn" /> 鼠标操作(左键旋转 / 右键移动)</label>
+    <label><input type="checkbox" id="mouseOn" /> 鼠标操作(左键旋转 / 右键移动)——作用于当前模型,无模型时作用于 cube</label>
     <label><input type="checkbox" id="cubeOn" checked="checked" /> 显示 cube(加载模型时自动关闭)</label>
     <label><input type="checkbox" id="refLineOn" checked="checked" /> 显示绿色参考线(页面自带的独立 Tline)</label>
     <label>模型 <select id="modelSel">
@@ -176,10 +176,21 @@ function stepRotation(dt) {
     applyPose();
 }
 
+/**当前激活对象:有模型就是模型,没有就是页面 demo cube(自转/鼠标都写它)*/
+function activeObj() {
+    return modelObj != null ? modelObj : cube.Tobject;
+}
+
 function applyPose() {
-    cube.Tobject.setEulerAngle(rotX + userRotX, rotY + userRotY, rotZ);
-    cube.Tobject.transform.position.x = pos.x;
-    cube.Tobject.transform.position.y = pos.y;
+    var o = activeObj();
+    o.setEulerAngle(rotX + userRotX, rotY + userRotY, rotZ);
+    o.transform.position.x = pos.x;
+    o.transform.position.y = pos.y;
+}
+
+/**激活对象的名字:模型用页面记录的文件名(lastName),无模型时 cube*/
+function activeName() {
+    return modelObj != null ? lastName : "cube";
 }
 
 /**鼠标:左键拖拽=旋转(横拖Y轴,竖拖X轴),右键拖拽=位置(画布y与world y同向)*/
@@ -199,6 +210,7 @@ function onMove(e) {
     if (dragging === 1) { userRotY += dx * 0.5; userRotX += dy * 0.5; }
     else { pos.x += dx; pos.y += dy; }
     applyPose();
+    document.getElementById("status").textContent = "鼠标" + (dragging === 1 ? "旋转" : "移动") + "→" + activeName();
     render();
 }
 
@@ -435,7 +447,7 @@ lt_code.onload = function(){
         });
         document.getElementById("rotMode").addEventListener("change", function () {
             rotMode = this.value;
-            document.getElementById("status").textContent = "旋转模式:" + rotMode;
+                document.getElementById("status").textContent = "旋转模式:" + rotMode + " →" + activeName();
             render();
         });
         document.getElementById("fpsOn").addEventListener("change", function () {
