@@ -9,6 +9,8 @@
     #ui { position: fixed; top: 12px; right: 12px; background: rgba(255, 255, 255, 0.9); border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; }
     #ui label { display: block; margin: 6px 0; }
     #ui input[type=color] { width: 60px; height: 26px; vertical-align: middle; }
+    #ui select { width: 120px; }
+    #fpsVal { margin-top: 6px; font-size: 13px; color: #36c; }
     #status { margin-top: 8px; color: #555; font-size: 13px; }
 </style>
 </head>
@@ -16,6 +18,16 @@
 <div id="ui">
     <label>光照颜色 <input type="color" id="lightColor" value="#ffffff" /></label>
     <label>背景颜色 <input type="color" id="bgColor" value="#f8f8f8" /></label>
+    <label>旋转模式 <select id="rotMode">
+        <option value="off">关闭</option>
+        <option value="x">绕X</option>
+        <option value="y">绕Y</option>
+        <option value="z">绕Z</option>
+        <option value="xy" selected="selected">绕XY</option>
+    </select></label>
+    <label><input type="checkbox" id="fpsOn" /> FPS 显示器</label>
+    <label><input type="checkbox" id="mouseOn" /> 鼠标操作(左键旋转 / 右键移动)</label>
+    <div id="fpsVal"></div>
     <div id="status">状态:未初始化</div>
 </div>
 <script src="../lt_code.js"></script>
@@ -27,9 +39,18 @@
 var ready = false;
 var started = false;
 var E = null;
-var i = 0;
 var light = "#ffffff";
 var bg = "#f8f8f8";
+var rotMode = "xy";
+var fpsOn = false;
+var mouseOn = false;
+var rotX = 0, rotY = 0, rotZ = 0;
+var userRotX = 0, userRotY = 0;
+var pos = { x: 0, y: 0 };
+var cube = null;
+var dragging = 0;
+var lastX = 0, lastY = 0;
+var frames = 0, windowStart = 0, fps = 0;
 
 var NAMED = { black: [0, 0, 0], red: [255, 0, 0], white: [255, 255, 255], green: [0, 128, 0] };
 
@@ -41,12 +62,12 @@ function toRgb(s) {
         var n = parseInt(h, 16);
         return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
-    var m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(s);
+    var m = /^rgb((d+),s*(d+),s*(d+))$/.exec(s);
     if (m != null) { return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)]; }
     return NAMED[s.toLowerCase()] || [255, 255, 255];
 }
 
-/**光照 = 基色 × 光照色(逐通道乘,0..255),引擎无需改动*/
+/**光照 = 基色 × 光照色(逐通道乘,引擎无需改动)*/
 function tint(base, l) {
     var a = toRgb(base), b = toRgb(l);
     return "rgb(" + Math.round(a[0] * b[0] / 255) + "," + Math.round(a[1] * b[1] / 255) + "," + Math.round(a[2] * b[2] / 255) + ")";
@@ -64,7 +85,6 @@ function applyLight() {
     }
 }
 
-/**记录元素基色(仅一次),供光照乘法使用*/
 function recordBase(obj) {
     if (obj.baseColor == null) { obj.baseColor = obj.c; }
     var ls = obj.lines == null ? [] : obj.lines;
@@ -80,9 +100,72 @@ function setBg(color) {
     }
 }
 
+function nowMs() {
+    return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+}
+
+/**FPS:每满 1 s 统计一次;开关关闭时不显示(仍计数由开关决定)*/
+function tickFps() {
+    if (!fpsOn) { return; }
+    var t = nowMs();
+    if (windowStart === 0) { windowStart = t; frames = 0; }
+    var dt = t - windowStart;
+    if (dt >= 1000) {
+        fps = Math.round(frames * 1000 / dt);
+        frames = 0;
+        windowStart = t;
+        document.getElementById("fpsVal").textContent = "FPS:" + fps + "(渲染 " + fps + " 帧/秒)";
+    }
+}
+
 function render() {
     applyLight();
     E.render();
+    frames++;
+    tickFps();
+}
+
+/**自增量由旋转模式决定(关闭=0),再叠加鼠标用户角度*/
+function stepRotation() {
+    if (rotMode === "x") { rotX += 2; }
+    else if (rotMode === "y") { rotY += 1; }
+    else if (rotMode === "z") { rotZ += 1; }
+    else if (rotMode === "xy") { rotX += 2; rotY += 1; }
+    applyPose();
+}
+
+function applyPose() {
+    cube.Tobject.setEulerAngle(rotX + userRotX, rotY + userRotY, rotZ);
+    cube.Tobject.transform.position.x = pos.x;
+    cube.Tobject.transform.position.y = pos.y;
+}
+
+/**鼠标:左键拖拽=旋转(横拖Y轴,竖拖X轴),右键拖拽=位置(画布y与world y同向)*/
+function onDown(e) {
+    if (!mouseOn) { return; }
+    dragging = e.button === 2 ? 2 : 1;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (typeof e.preventDefault === "function") { e.preventDefault(); }
+}
+
+function onMove(e) {
+    if (dragging === 0 || !mouseOn) { return; }
+    var dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (dragging === 1) { userRotY += dx * 0.5; userRotX += dy * 0.5; }
+    else { pos.x += dx; pos.y += dy; }
+    applyPose();
+    render();
+}
+
+function onUp(e) {
+    dragging = 0;
+}
+
+function onContext(e) {
+    if (mouseOn && typeof e.preventDefault === "function") { e.preventDefault(); }
 }
 
 lt_code.onload = function(){
@@ -107,7 +190,7 @@ lt_code.onload = function(){
             return true;
         }
         started = true;
-        var cube = new E.cubeTobject(120, 120, 120, 0, 0, 0);
+        cube = new E.cubeTobject(120, 120, 120, 0, 0, 0);
         //独立线(standalone时registry)
         var line = new E.Tline(null, 2, "#0a0", -160, -160, 250, 160, -160, 250);
         recordBase(cube.Tobject);
@@ -120,9 +203,29 @@ lt_code.onload = function(){
             setBg(this.value);
             render();
         });
+        document.getElementById("rotMode").addEventListener("change", function () {
+            rotMode = this.value;
+            document.getElementById("status").textContent = "旋转模式:" + rotMode;
+            render();
+        });
+        document.getElementById("fpsOn").addEventListener("change", function () {
+            fpsOn = this.checked === true;
+            windowStart = 0;
+            frames = 0;
+            document.getElementById("fpsVal").textContent = fpsOn ? "FPS:统计中…" : "";
+        });
+        document.getElementById("mouseOn").addEventListener("change", function () {
+            mouseOn = this.checked === true;
+            dragging = 0;
+            document.getElementById("status").textContent = "鼠标操作:" + (mouseOn ? "开(左键旋转/右键移动)" : "关");
+        });
+        E.cas.addEventListener("mousedown", onDown);
+        E.cas.addEventListener("mousemove", onMove);
+        E.cas.addEventListener("mouseup", onUp);
+        E.cas.addEventListener("mouseleave", onUp);
+        E.cas.addEventListener("contextmenu", onContext);
         setInterval(function () {
-            cube.Tobject.setEulerAngle(new E.vector3(2 * i, i, 0));
-            i++;
+            stepRotation();
             render();
         }, 50);
         return true;

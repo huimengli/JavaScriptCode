@@ -17,3 +17,9 @@
 - 轮 3 PASS(浏览器 UI 联动):光照 #ff8800 → 面色 rgb(153,82,0);背景 #224466 → cssBg rgb(34,68,102);再改 #00ff00 + #ffffff → 面色 rgb(0,153,0),cssBg rgb(255,255,255);console 0。
 - 附带修复:`toRgb` 3 位缩写(如 `#999`)解析;`started` 单次装配守卫(原 demo 每 tick 新建 cube/Tline,场景累积 21 cube + 20 线)。
 - 引擎文件与 lt_code.js 未改动;详见 tests/2026-11-26-17-54-43_cc/。
+## 2026-11-26-19-09-30 — UI 增加 FPS 开关 + 旋转模式选择器 + 鼠标操作开关,3 verification rounds
+
+- 轮 1 PASS(Node):模式自增(x+2/y+1/z+1/xy/关闭)、FPS 公式(帧数×1000/窗口)、左键改角、右键改位置、开关关闭后拖拽无效。
+- 轮 2 PASS(浏览器):500 ms 增量 20/10(=20 fps);FPS 开关后显示 FPS 21;模式切 z → X/Y 冻结 108/54,Z 6→17;console 0。
+- 轮 3 PASS(浏览器):左键拖拽(412,312)→(462,332) → userRotX+10/userRotY+25,pos 不变;右键拖拽(合成 button=2)→ pos(-20,+40),包围盒中心 (397,298)→(389,312);关闭开关后拖拽无效;console 0。
+- 范围:仅页面 `testPage\PseudoThreeD_AI.html`;引擎 4 文件与 lt_code.js 未改动。详见 tests/2026-11-26-18-58-15_cc/。

@@ -28,6 +28,15 @@
 - 已 update:README.md(使用 + UI + 历史)、tree.md(重建)、tests/opinion.md(累积)、need_user.md(Q1 → done,归档 ai_buckup/need_user.md_2026-11-26-17-54-43.md)、todo.md(勾选)。
 - 未 push:local commit only(见下表)。
 
+## session 2026-11-26-18-58-15 — UI 增加 FPS 开关 + 旋转模式选择器 + 鼠标操作开关
+
+- 需求(用户 2026-11-26):① UI 添加 FPS(性能显示器)开关;② UI 添加旋转选择器;③ UI 添加鼠标操作 cube 的开关。澄清答复:旋转选择器 = 下拉模式(关闭/绕X/绕Y/绕Z/绕XY);鼠标 = 右键拖拽位置、左键拖拽旋转(records/2026-11-26-18-58-15.md)。
+- 改动仅限 testPage\PseudoThreeD_AI.html(237 行;引擎 4 文件与 lt_code.js 未改动):新增 `#rotMode` select、`#fpsOn`/`#mouseOn` checkbox 与 `#fpsVal` 显示行;旋转状态拆为自增量(rotX/rotY/rotZ)+ 用户角(userRotX/userRotY)+ 位置(pos.x/pos.y),`applyPose()` 统一写回 `cube.Tobject`;`render()` 内统计帧数并按 1 s 窗口刷新 FPS 文本;canvas 挂载 mousedown/mousemove/mouseup/mouseleave/contextmenu(右键 preventDefault);开关关闭时拖拽与 FPS 显示均不生效。
+- verification test 3 轮(用户未要求 20 轮):轮 1 Node 仿真 PASS;轮 2 浏览器 PASS(500 ms 增量 20/10 = 20 fps;FPS 开关显示 21;切 z 后 X/Y 冻结 108/54,Z 6→17);轮 3 浏览器 PASS(左键拖拽 userRotX+10/userRotY+25 位置不变;右键拖拽 pos(-20,+40) 角度不变,包围盒中心 (397,298)→(389,312);开关关闭后拖拽无效;console 0)。详见 tests/2026-11-26-18-58-15_cc/。
+- 浏览器实测方法:同一 run 内起临时静态服务器(127.0.0.1:8766/8767)托管页面,`dsh_browser_check` 勾选开关、`dsh_browser_select` 切换模式、`dsh_browser_drag` 真实左键拖拽、合成 `MouseEvent(button=2)` 验证右键分支,`getImageData` 采样包围盒;截图/画布导出存档于用户 Downloads(ptd_v4_canvas_moved.png)。
+- 已 update:README.md(UI 章节)、tree.md(重建)、tests/opinion.md(累积)、todo.md(勾选)、records/2026-11-26-18-58-15.md(结果)。
+- 未 push:local commit only(见下表)。
+
 ## Git Commit Records
 
 | time | branch | hash | message | remote |
