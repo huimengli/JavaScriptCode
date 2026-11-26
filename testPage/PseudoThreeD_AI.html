@@ -3,9 +3,21 @@
 <head>
 <meta charset="utf-8" />
 <title>PseudoThreeD engine demo</title>
-<style>body { background: #f8f8f8; }</style>
+<style>
+    body { background: #f8f8f8; font-family: sans-serif; margin: 12px; }
+    canvas { display: block; }
+    #ui { position: fixed; top: 12px; right: 12px; background: rgba(255, 255, 255, 0.9); border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; }
+    #ui label { display: block; margin: 6px 0; }
+    #ui input[type=color] { width: 60px; height: 26px; vertical-align: middle; }
+    #status { margin-top: 8px; color: #555; font-size: 13px; }
+</style>
 </head>
 <body>
+<div id="ui">
+    <label>光照颜色 <input type="color" id="lightColor" value="#ffffff" /></label>
+    <label>背景颜色 <input type="color" id="bgColor" value="#f8f8f8" /></label>
+    <div id="status">状态:未初始化</div>
+</div>
 <script src="../lt_code.js"></script>
 <script src="../item/PseudoThreeD/core.js"></script>
 <script src="../item/PseudoThreeD/math.js"></script>
@@ -13,15 +25,77 @@
 <script src="../item/PseudoThreeD/renderer.js"></script>
 <script>
 var ready = false;
+var started = false;
 var E = null;
 var i = 0;
+var light = "#ffffff";
+var bg = "#f8f8f8";
+
+var NAMED = { black: [0, 0, 0], red: [255, 0, 0], white: [255, 255, 255], green: [0, 128, 0] };
+
+function toRgb(s) {
+    s = String(s).trim();
+    if (s.charAt(0) === "#") {
+        var h = s.slice(1);
+        if (h.length === 3) { h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2); }
+        var n = parseInt(h, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    var m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(s);
+    if (m != null) { return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)]; }
+    return NAMED[s.toLowerCase()] || [255, 255, 255];
+}
+
+/**光照 = 基色 × 光照色(逐通道乘,0..255),引擎无需改动*/
+function tint(base, l) {
+    var a = toRgb(base), b = toRgb(l);
+    return "rgb(" + Math.round(a[0] * b[0] / 255) + "," + Math.round(a[1] * b[1] / 255) + "," + Math.round(a[2] * b[2] / 255) + ")";
+}
+
+function applyLight() {
+    var targets = E.sceneTargets();
+    for (var t = 0; t < targets.length; t++) {
+        var obj = targets[t];
+        if (obj.type === "Tline") { obj.setColor(tint(obj.baseColor, light)); }
+        var ls = obj.lines == null ? [] : obj.lines;
+        for (var k = 0; k < ls.length; k++) { ls[k].setColor(tint(ls[k].baseColor, light)); }
+        var ss = obj.surface == null ? [] : obj.surface;
+        for (var j = 0; j < ss.length; j++) { ss[j].setColor(tint(ss[j].baseColor, light)); }
+    }
+}
+
+/**记录元素基色(仅一次),供光照乘法使用*/
+function recordBase(obj) {
+    if (obj.baseColor == null) { obj.baseColor = obj.c; }
+    var ls = obj.lines == null ? [] : obj.lines;
+    for (var k = 0; k < ls.length; k++) { if (ls[k].baseColor == null) { ls[k].baseColor = ls[k].c; } }
+    var ss = obj.surface == null ? [] : obj.surface;
+    for (var j = 0; j < ss.length; j++) { if (ss[j].baseColor == null) { ss[j].baseColor = ss[j].c; } }
+}
+
+function setBg(color) {
+    bg = color;
+    if (E != null && E.cas != null && E.cas.style != null) {
+        E.cas.style.background = bg;
+    }
+}
+
+function render() {
+    applyLight();
+    E.render();
+}
+
 lt_code.onload = function(){
     lt_code.init("PTD");
     lt_code.variable.addRun(function () {
-        if (lt_code.PseudoThreeD.ISINIT === true) {
+        if (!ready) {
             ready = true;
             E = lt_code.PseudoThreeD;
             E.init(800, 600);
+            /**cube中心(0,0,0)投影正好落在画布中心(400,300)*/
+            E.setCamera(new E.vector3(0, 0, -300), new E.vector3(0, 0, 0));
+            setBg(bg);
+            document.getElementById("status").textContent = "状态:已初始化,cube 中心 = 画布中心(400,300)";
         }
         return ready;
     });
@@ -29,14 +103,27 @@ lt_code.onload = function(){
         if (!ready) {
             return false;
         }
-        E.setCamera(new E.vector3(60, 40, -120), new E.vector3(0, 0, 0));
-        var cube = new E.cubeTobject(120, 120, 120, 0, 0, 300);
+        if (started) {
+            return true;
+        }
+        started = true;
+        var cube = new E.cubeTobject(120, 120, 120, 0, 0, 0);
         //独立线(standalone时registry)
-        new E.Tline(null, 2, "#0a0", -160, -160, 250, 160, -160, 250);
+        var line = new E.Tline(null, 2, "#0a0", -160, -160, 250, 160, -160, 250);
+        recordBase(cube.Tobject);
+        recordBase(line);
+        document.getElementById("lightColor").addEventListener("input", function () {
+            light = this.value;
+            render();
+        });
+        document.getElementById("bgColor").addEventListener("input", function () {
+            setBg(this.value);
+            render();
+        });
         setInterval(function () {
             cube.Tobject.setEulerAngle(new E.vector3(2 * i, i, 0));
             i++;
-            E.render();
+            render();
         }, 50);
         return true;
     });

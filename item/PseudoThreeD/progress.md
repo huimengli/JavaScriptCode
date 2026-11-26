@@ -18,6 +18,16 @@
 - 阻塞:need_user.md Q1(是否授权修复启动守卫)status=wait;相关修复任务不推进。
 - Git:本地 commit only,未 push(见下表)。
 
+## session 2026-11-26-17-54-43 — 修复启动守卫 + cube 居中 + 光照/背景颜色 UI
+
+- 需求(need_user.md Q1 答复):「先修这一行,然后添加一个 cube 到画面正中,添加一个 UI 允许修改光照颜色和背景颜色」(records/2026-11-26-17-54-43.md)。
+- 改动仅限 testPage\PseudoThreeD_AI.html(引擎 4 文件与 lt_code.js 未改动):启动守卫 if (ISINIT === true) → if (!ready);新增 started 单次装配守卫;新增 UI(光照颜色/背景颜色两个 input[type=color] + 状态行);光照 = 基色逐通道乘(记录 baseColor,每帧重着色);背景 = canvas CSS 背景;cube 中心 (0,0,0) + 相机 (0,0,-300) → 中心投影 (400,300) = 画布中心。
+- 已 fixed(实现过程中实测发现):toRgb 3 位缩写(#999)解析错误(实测面色 rgb(2,86,65));started 守卫修复前每 tick 新建 cube/Tline(场景累积 21 cube + 20 线)。
+- verification test 3 轮(用户未要求 20 轮):轮 1 Node 仿真 PASS;轮 2 浏览器默认态 PASS(几何像素 10,925,包围盒中心 399.5,297,面色 rgb(153,153,153),cssBg rgb(248,248,248),console 0);轮 3 浏览器 UI 联动 PASS(#ff8800 → 面色 rgb(153,82,0),背景 #224466 → cssBg rgb(34,68,102);#00ff00 + #ffffff → 面色 rgb(0,153,0),cssBg rgb(255,255,255);console 0)。详见 tests/2026-11-26-17-54-43_cc/。
+- 浏览器实测方法:临时静态服务器(127.0.0.1:8765,同一 run 内启动并关闭)托管页面,浏览器打开后用 getImageData 采样像素 + getComputedStyle 读背景 + console 计数;截图与 canvas 导出图存档于用户 Downloads。
+- 已 update:README.md(使用 + UI + 历史)、tree.md(重建)、tests/opinion.md(累积)、need_user.md(Q1 → done,归档 ai_buckup/need_user.md_2026-11-26-17-54-43.md)、todo.md(勾选)。
+- 未 push:local commit only(见下表)。
+
 ## Git Commit Records
 
 | time | branch | hash | message | remote |

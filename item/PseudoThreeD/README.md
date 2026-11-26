@@ -38,9 +38,13 @@ cube.Tobject.setEulerAngle(new E.vector3(30, 45, 0));
 E.render();
 ```
 
-`testPage\PseudoThreeD_AI.html`(2026-11-26 由本文件夹 `demo.html` 移入 `testPage\` 并改名;page UTF-8,引用 `../lt_code.js` + `../item/PseudoThreeD/{core,math,objects,renderer}.js`)。设计意图:旋转 cube + 独立 Tline,50 ms interval。
+`testPage\PseudoThreeD_AI.html`(2026-11-26 由本文件夹 `demo.html` 移入 `testPage\` 并改名;page UTF-8,引用 `../lt_code.js` + `../item/PseudoThreeD/{core,math,objects,renderer}.js`)。
 
-已知缺陷(2026-11-26-17-38-26 发现,见 need_user.md Q1):页面启动守卫为循环条件 —— 只在 `ISINIT === true` 时调用 `E.init()`,而 `ISINIT` 只有 `E.init()` 之后才为 true,浏览器打开后画布空白;引擎本身经 Node 验证正常(对照实验:守卫改 `if (!ready)` 后 2,516,540 条绘制指令)。修复待用户授权。
+- 场景:cube 中心位于世界原点 (0,0,0),相机 (0,0,-300) 且朝向无旋转 —— 中心投影 `k = 1 - 300/900`,正好落在画布中心 (400,300)(实测包围盒中心 399.5,297)。cube 每 50 ms 旋转;另有一条独立 Tline(基色 `#0a0`)作参考。
+- UI(右上角面板):`光照颜色` + `背景颜色` 两个 `<input type=color>`,`input` 事件即时重渲染。光照 = 逐通道乘(元素基色 × 光照色,引擎无需改动);背景 = canvas 的 CSS 背景(引擎 `clearRect` 后画布透明,背景自然透出)。
+- 已修复(2026-11-26-17-54-43,need_user.md Q1 授权后):① 启动守卫循环依赖(`if (ISINIT === true)` 才 `E.init()` → 页面永不绘制)改为 `if (!ready)`;② `started` 守卫使装配只执行一次(原实现每 tick 新建 cube/Tline,场景累积 21 cube + 20 线);③ 页面 `toRgb` 对 3 位缩写(如 `#999`)解析错误(实测面色 rgb(2,86,65)),已改为补写 6 位后解析。
+- 引擎文件 `core.js/math.js/objects.js/renderer.js` 与 `lt_code.js` 本批未改动(仅页面改动);验证见 tests/2026-11-26-17-54-43_cc/(3 轮:Node 仿真 + 浏览器默认态 + 浏览器 UI 联动,全 PASS)。
+> 历史:2026-11-26-17-38-26 曾发现页面启动守卫为循环条件(画布空白,引擎本身正常),登记于 need_user.md Q1;2026-11-26-17-54-43 已按用户授权修复(见上),Q1 status=done。
 
 ## Verification harness(Node,无浏览器)
 
