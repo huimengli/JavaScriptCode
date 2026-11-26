@@ -38,3 +38,10 @@
 - 轮 1 PASS(5 预置模型注入加载,数值命中;beast 全量 fps 1,预算2000 60);轮 2 PASS(5 data.js 逐字节一致 + 解析等价);轮 3 PASS(文件选择 pyramid.obj/Fox.glb + 卸载,61 fps,console 0)。
 - 附带澄清:cube 预置 geomPixels 62500 是画布 13%(此前我误算为整幅画布),因模型 cube 自适应到 ±150 单位大于页面 cube ±60。
 - 引擎与 lt_code.js 未改动;产物全部在工作区内。详见 tests/2026-11-26-21-22-58_cc/。
+## 2026-11-26-21-50-00 — 模型加载隐藏 cube + 滚轮缩放 + 参考线开关,3 verification rounds
+
+- 轮 1 PASS:模型态 cube 消失(`cubeKey:false`,objects=1,像素 7581),卸载恢复(`cubeKey:true`,63 fps);参考线开关绿像素 378→0→376;console 0。
+- 轮 2 PASS:滚轮 in ×5 → 缩放 1.611(像素 7581→19114,包围盒 275×161),out ×5 回到 1,界 0.02/50 夹紧;console 0。
+- 轮 3 PASS:引擎 scale 逐轴乘线性(80/160/40),引擎 4 文件 diff 空,页面 `fetch(` 0;工具 `dsh_browser_scroll` 不产生 DOM wheel 事件(画布/文档计数 0),故用 `dispatchEvent(new WheelEvent)` 走同一监听器验证。
+- 答复:绿线是页面自带的独立参考线(`Tline` 基色 `#0a0`,y=-160,z=250),现在可用 `#refLineOn` 隐藏。
+- 引擎与 lt_code.js 未改动。详见 tests/2026-11-26-21-38-11_cc/。

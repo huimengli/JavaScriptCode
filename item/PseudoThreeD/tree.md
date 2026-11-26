@@ -1,6 +1,6 @@
 # tree — item/PseudoThreeD(non-.gitignore files)
 
-生成时间:2026-11-26-21-38-00(本次重建:新增 Loader/samples/make_preset_data.js、Loader/models/*.data.js、records/2026-11-26-21-22-58.md、tests/2026-11-26-21-22-58_cc/)
+生成时间:2026-11-26-21-52-00(本次重建:新增 records/2026-11-26-21-38-11.md、tests/2026-11-26-21-38-11_cc/;此前 21-38-00 重建新增 Loader/samples/make_preset_data.js、Loader/models/*.data.js)
 
 ```
 item/PseudoThreeD/
@@ -39,7 +39,8 @@ item/PseudoThreeD/
 |   |-- 2026-11-26-17-54-43.md
 |   |-- 2026-11-26-18-58-15.md
 |   |-- 2026-11-26-19-41-54.md
-|   +-- 2026-11-26-21-22-58.md
+|   |-- 2026-11-26-21-22-58.md
+|   +-- 2026-11-26-21-38-11.md
 +-- tests/
     |-- opinion.md     cumulative(append-only)
     |-- 2026-10-19-17-23-26_cc/
@@ -47,7 +48,8 @@ item/PseudoThreeD/
     |-- 2026-11-26-17-54-43_cc/
     |-- 2026-11-26-18-58-15_cc/
     |-- 2026-11-26-19-41-54_cc/
-    +-- 2026-11-26-21-22-58_cc/  file:// 修复 3 轮
+    |-- 2026-11-26-21-22-58_cc/  file:// 修复 3 轮
+    +-- 2026-11-26-21-38-11_cc/  隐藏cube+滚轮缩放+参考线 3 轮
 +-- verify/
     +-- 2026-11-26-19-41-54/
         |-- README.md  产物规则(只写工作区内)+ 归档说明

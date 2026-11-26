@@ -33,3 +33,8 @@
     - [x] make_preset_data.js 生成 5 个 models/*.data.js(189005/3433276/217240/563/1445 B,全在工作区内)
     - [x] 页面预置模型改 `<script>` 注入(页面 fetch 调用降为 0),本地文件走 FileReader;file:// 打开可用
     - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-21-38-11 加载模型时隐藏 cube + 滚轮缩放模型 + 参考线(绿线)开关(→ records/2026-11-26-21-38-11.md)
+    - [x] #cubeOn 开关:模型加载自动隐藏 cube(注册表移除),卸载恢复(实测 cubeKey false→true)
+    - [x] canvas wheel 缩放模型(×1.1/格,0.02~50,写 transform.scale;实测 1.611/回 1,Node 线性 80→160→40)
+    - [x] #refLineOn 开关 + 答复:绿线是页面独立参考线 Tline(#0a0, y=-160, z=250),绿像素 378→0→376
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)

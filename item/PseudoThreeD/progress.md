@@ -56,6 +56,16 @@
 - verification test 3 轮(用户未要求 20 轮):轮 1 PASS(5 预置模型注入加载数值命中,console 0);轮 2 PASS(data.js 逐字节一致 + 解析等价);轮 3 PASS(文件选择 pyramid.obj/Fox.glb + 卸载,61 fps,console 0)。详见 tests/2026-11-26-21-22-58_cc/。
 - 已 update:README.md(file:// 兼容说明)、Loader/README.md(预置注册表章节)、tree.md(重建)、tests/opinion.md(累积)、todo.md(勾选)、records/2026-11-26-21-22-58.md(结果)。
 - 未 push:local commit only(见下表)。
+## session 2026-11-26-21-38-11 — 模型加载隐藏 cube + 滚轮缩放模型 + 参考线开关
+
+- 需求(用户 2026-11-26 三条,records/2026-11-26-21-38-11.md):① 加载模型后 cube 没消失(看着不对);② 添加滚轮缩放模型;③ 询问那条绿色的线是什么。
+- ① 已执行:`#cubeOn` 开关(默认开),`addModel()` 自动关闭并 `delete E.objects[cube.Tobject.UUID]`,`removeModel()` 恢复;显隐仅用注册表增删(引擎无改动)。实测模型态 cubeKey=false、像素 7581;卸载后 cubeKey=true、63 fps。
+- ② 已执行:canvas `wheel` 监听(非 passive + preventDefault),每格 ×1.1/÷1.1,夹紧 0.02~50,写 `modelObj.transform.scale`(引擎 applyMap 逐轴乘 scale,Node 实测 80→160→40 线性);状态行显示缩放。实测 in×5 → 1.611(像素 7581→19114),out×5 回到 1。
+- ③ 已答复:绿线 = 页面装配时创建的独立参考线 `Tline(null, 2, "#0a0", -160,-160,250, 160,-160,250)`(n=null → 独立注册在 `PTD.lines`,画面下方 y=-160,z=250),用于观察自转/投影基准,与 cube 与模型无关;新增 `#refLineOn` 开关(默认开)可隐藏(绿像素 378→0→376)。
+- verification test 3 轮(用户未要求 20 轮):轮 1 PASS(隐藏/恢复/参考线开关 + console 0);轮 2 PASS(缩放 1.611 与回 1、界 0.02/50);轮 3 PASS(Node scale 线性 + 引擎 diff 空 + 页面 fetch 0)。详见 tests/2026-11-26-21-38-11_cc/。
+- 工具限制:`dsh_browser_scroll` 不产生 DOM wheel 事件(画布/文档 wheel 计数 0),故滚轮用 `dispatchEvent(new WheelEvent)` 验证同一监听器路径。
+- 已 update:README.md(UI + 绿线说明)、tree.md(重建)、tests/opinion.md(累积)、todo.md(勾选)、records/2026-11-26-21-38-11.md(结果)。
+- 未 push:local commit only(见下表)。
 ## Git Commit Records
 
 | time | branch | hash | message | remote |
@@ -72,3 +82,5 @@
 | 2026-11-26-21-02-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record loader/perf commit hash, rebuild tree, Loader README + verify rule, 3 rounds tests | 未 push(local only) |
 | 2026-11-26-21-41-00 | future/AI_PseudoThreeD | 1d19dfd70d0ab8abc9425d56662b8b2b6dd1a8a1 | fix(AI): load preset models via script injection so the page works under file:// | 未 push(local only) |
 | 2026-11-26-21-41-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record file:// fix commit hash, Loader README preset registry, rebuild tree, 3 rounds tests | 未 push(local only) |
+| 2026-11-26-21-53-00 | future/AI_PseudoThreeD | ade3aa25bc8c98852c6a75955d0fdc753c718e0d | feat(AI): hide demo cube when a model loads, wheel zoom for models, reference line toggle | 未 push(local only) |
+| 2026-11-26-21-53-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record cube-hide/wheel-zoom commit hash, README UI + reference line answer, rebuild tree, 3 rounds tests | 未 push(local only) |
