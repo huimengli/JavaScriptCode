@@ -28,6 +28,8 @@
     </select></label>
     <label><input type="checkbox" id="fpsOn" /> FPS 显示器</label>
     <label><input type="checkbox" id="mouseOn" /> 鼠标操作(左键旋转 / 右键移动)</label>
+    <label><input type="checkbox" id="cubeOn" checked="checked" /> 显示 cube(加载模型时自动关闭)</label>
+    <label><input type="checkbox" id="refLineOn" checked="checked" /> 显示绿色参考线(页面自带的独立 Tline)</label>
     <label>模型 <select id="modelSel">
         <option value="" selected="selected">无(默认cube)</option>
         <option value="cow.obj">cow.obj(5804面)</option>
@@ -82,6 +84,11 @@ var lastX = 0, lastY = 0;
 var frames = 0, windowStart = 0, fps = 0;
 var lightDirty = true;
 var rafLast = 0;
+var cubeVisible = true;
+var refLineVisible = true;
+var modelZoom = 1;
+var statusBase = "";
+var refLine = null;
 
 var NAMED = { black: [0, 0, 0], red: [255, 0, 0], white: [255, 255, 255], green: [0, 128, 0] };
 
@@ -231,10 +238,11 @@ function setStatusModel(txt) {
 }
 
 /**把解析好的模型挂进场景(先卸载旧模型);面数预算/点标记/自适应按当前UI*/
-function addModel(model, srcName) {
+function addModel(model, srcName, keepZoom) {
     removeModel();
     lastModel = model;
     lastName = srcName;
+    if (keepZoom !== true) { modelZoom = 1; }
     var s = 1;
     if (fitOn) {
         var dim = rawMaxDim(model);
@@ -242,14 +250,18 @@ function addModel(model, srcName) {
     }
     modelObj = Loader.toTobject(model, { scale: s, markers: markersOn, maxTriangles: budget });
     recordBase(modelObj);
+    // 加载模型时自动隐藏 cube(页面 demo cube 与模型是两个独立 Tobject,sceneTargets 都会画)
+    document.getElementById("cubeOn").checked = false;
+    setCubeVisible(false);
     var st = model.stats;
-    setStatusModel("模型:" + srcName + " 顶点" + st.vertices + " 三角" + st.triangles + " 已渲染面" + modelObj.surface.length + " scale=" + Math.round(s * 100) / 100 + (budget > 0 ? " 预算" + budget : ""));
+    statusBase = "模型:" + srcName + " 顶点" + st.vertices + " 三角" + st.triangles + " 已渲染面" + modelObj.surface.length + " scale=" + Math.round(s * 100) / 100 + (budget > 0 ? " 预算" + budget : "");
+    applyZoom();
     render();
 }
 
 function rebuildModel() {
     if (lastModel != null) {
-        addModel(lastModel, lastName);
+        addModel(lastModel, lastName, true);
     }
 }
 
@@ -258,7 +270,11 @@ function removeModel() {
     if (modelObj != null) {
         delete E.objects[modelObj.UUID];
         modelObj = null;
+        statusBase = "";
         setStatusModel("模型:无");
+        // 卸载模型后恢复 cube 显示
+        document.getElementById("cubeOn").checked = true;
+        setCubeVisible(true);
     }
 }
 
@@ -336,6 +352,50 @@ function loadFromFile(file) {
     }
 }
 
+/**cube 显隐:引擎 sceneTargets 按 objects 注册表取,删键即消失(注册表加回同一对象即恢复)*/
+function setCubeVisible(v) {
+    cubeVisible = v === true;
+    if (cubeVisible) {
+        E.objects[cube.Tobject.UUID] = cube.Tobject;
+    } else {
+        delete E.objects[cube.Tobject.UUID];
+    }
+}
+
+/**绿色参考线显隐(standalone Tline 注册在 PTD.lines)*/
+function setRefLineVisible(v) {
+    refLineVisible = v === true;
+    if (refLineVisible) {
+        E.lines[refLine.UUID] = refLine;
+    } else {
+        delete E.lines[refLine.UUID];
+    }
+}
+
+function fmtZoom(z) {
+    return Math.round(z * 100) / 100;
+}
+
+/**滚轮缩放模型:引擎 applyMap 逐轴乘 transform.scale(引擎无需改动)*/
+function applyZoom() {
+    if (modelObj == null) { return; }
+    modelObj.transform.scale.x = modelZoom;
+    modelObj.transform.scale.y = modelZoom;
+    modelObj.transform.scale.z = modelZoom;
+    setStatusModel(statusBase + " 缩放" + fmtZoom(modelZoom));
+}
+
+function onWheel(e) {
+    if (modelObj == null) { return; }
+    if (typeof e.preventDefault === "function") { e.preventDefault(); }
+    var f = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    var z = modelZoom * f;
+    if (z < 0.02) { z = 0.02; }
+    if (z > 50) { z = 50; }
+    modelZoom = z;
+    applyZoom();
+    render();
+}
 lt_code.onload = function(){
     lt_code.init("PTD");
     lt_code.variable.addRun(function () {
@@ -360,7 +420,8 @@ lt_code.onload = function(){
         started = true;
         cube = new E.cubeTobject(120, 120, 120, 0, 0, 0);
         //独立线(standalone时registry)
-        var line = new E.Tline(null, 2, "#0a0", -160, -160, 250, 160, -160, 250);
+        refLine = new E.Tline(null, 2, "#0a0", -160, -160, 250, 160, -160, 250);
+        var line = refLine;
         recordBase(cube.Tobject);
         recordBase(line);
         document.getElementById("lightColor").addEventListener("input", function () {
@@ -413,6 +474,14 @@ lt_code.onload = function(){
             fitOn = this.checked === true;
             rebuildModel();
         });
+        document.getElementById("cubeOn").addEventListener("change", function () {
+            setCubeVisible(this.checked === true);
+            render();
+        });
+        document.getElementById("refLineOn").addEventListener("change", function () {
+            setRefLineVisible(this.checked === true);
+            render();
+        });
         document.getElementById("unloadModel").addEventListener("click", function () {
             removeModel();
             document.getElementById("modelSel").value = "";
@@ -423,6 +492,8 @@ lt_code.onload = function(){
         E.cas.addEventListener("mouseup", onUp);
         E.cas.addEventListener("mouseleave", onUp);
         E.cas.addEventListener("contextmenu", onContext);
+        /**滚轮缩放模型(非 passive,需要 preventDefault 阻止页面滚动)*/
+        E.cas.addEventListener("wheel", onWheel, { passive: false });
         /**性能优化:50ms setInterval(=20fps) -> requestAnimationFrame + delta-time*/
         rafLoop();
         return true;
