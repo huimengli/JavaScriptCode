@@ -143,6 +143,8 @@ lt_code.PseudoThreeD.Light = class {
                 }
             }
             if (tris.length > 0) {
+                // 包围盒外扩 0.5:零厚度遮挡体(如平放的方块)会让 slab 测试得到 t0 == t1,浮点舍入常判 t0 > t1 而整块误拒(实测漏判)
+                minx -= 0.5; maxx += 0.5; miny -= 0.5; maxy += 0.5; minz -= 0.5; maxz += 0.5;
                 out.push({ src: obj, self: obj.selfOf == null ? null : obj.selfOf, tris: tris, minx: minx, maxx: maxx, miny: miny, maxy: maxy, minz: minz, maxz: maxz });
                 triTotal += tris.length / 9;
             }
@@ -151,51 +153,57 @@ lt_code.PseudoThreeD.Light = class {
         this._stats.tri = triTotal;
     }
 
-    /**射线 P + t*D(tmin <= t <= tmax)是否撞到遮挡三角;先用包围盒 slab 拒绝整块遮挡体(会先确保缓存是新的)
-     * tmin(默认 8 世界单位):着色面中心就在遮挡体表面上,0~tmin 内的交点是自交/邻接三角,不算遮挡
+    /**射线 P + t*D(D 为单位向量,t 是世界单位)是否撞到遮挡三角:tmin < t < tmax
+     * 先用外扩包围盒 slab 预拒绝整块遮挡体(只做拒绝,不把 tmax 夹到盒面,避免退化盒/舍入漏判);
+     * 命中用平面法线求交(t)→ 交点 Q = P + t·D → Gram 行列式解 Q−A 在基 E1,E2 的重心 fu,fv(自洽)
+     * (踩过的坑:叉积 y 分量写成 uz*ux-ux*vz 造成假阳性;用 (A−P)·(D×E2) 当重心与交点不自洽;AABB 夹紧 t1 造成漏判)
+     * tmin(默认 8):着色面中心常在遮挡体表面上,太近的交点是自交/邻接三角,不算遮挡
      */
     rayHit(px, py, pz, dx, dy, dz, tmax, tmin, skip) {
         this.prep();
-        // tmin:射线起点常在遮挡面上(面中心),太近的交点是自交,忽略
-        var lo = tmin == null ? 1.5 : tmin;
+        var tminV = tmin == null ? 1.5 : tmin;
         var B = this._blockers, i, j, k;
         // skip:被着色对象不算遮挡 —— 模型的遮挡代理标记 selfOf = 模型本体,模型自身的面不受自己的投影影响(只有 N·L 明暗);
         // 平台等接收面(不是遮挡体)则完整吃到模型投影的阴影
         for (i = 0; i < B.length; i++) {
             var b = B[i];
             if (skip != null && (b.src === skip || b.self === skip)) { continue; }
-            var o = [px, py, pz], d = [dx, dy, dz];
-            var lo = [b.minx, b.miny, b.minz], hi = [b.maxx, b.maxy, b.maxz];
-            var t0 = 0, t1 = tmax, ok = true;
+            // AABB slab 预拒绝(只做拒绝,不把 tmax 夹到盒面,避免退化/舍入漏判)
+            var ok = true;
             for (k = 0; k < 3; k++) {
-                if (d[k] === 0) {
-                    if (o[k] < lo[k] || o[k] > hi[k]) { ok = false; break; }
+                var od = k === 0 ? px : (k === 1 ? py : pz);
+                var dd = k === 0 ? dx : (k === 1 ? dy : dz);
+                var lo = k === 0 ? b.minx : (k === 1 ? b.miny : b.minz);
+                var hi = k === 0 ? b.maxx : (k === 1 ? b.maxy : b.maxz);
+                if (dd === 0) {
+                    if (od < lo || od > hi) { ok = false; break; }
                 } else {
-                    var inv = 1 / d[k];
-                    var ta = (lo[k] - o[k]) * inv, tb = (hi[k] - o[k]) * inv;
+                    var inv = 1 / dd;
+                    var ta = (lo - od) * inv, tb = (hi - od) * inv;
                     if (ta > tb) { var tmp = ta; ta = tb; tb = tmp; }
-                    if (ta > t0) { t0 = ta; }
-                    if (tb < t1) { t1 = tb; }
-                    if (t0 > t1) { ok = false; break; }
+                    if (tb < tminV || ta > tmax) { ok = false; break; }
                 }
             }
             if (!ok) { continue; }
             var tris = b.tris;
             for (j = 0; j < tris.length; j += 9) {
-                var ex = tris[j] - px, ey = tris[j + 1] - py, ez = tris[j + 2] - pz;
-                var ux = tris[j + 3] - tris[j], uy = tris[j + 4] - tris[j + 1], uz = tris[j + 5] - tris[j + 2];
-                var vx = tris[j + 6] - tris[j], vy = tris[j + 7] - tris[j + 1], vz = tris[j + 8] - tris[j + 2];
-                var pqx = dy * vz - dz * vy, pqy = dz * ux - dx * vz, pqz = dx * vy - dy * ux;
-                var det = ux * pqx + uy * pqy + uz * pqz;
-                if (det > -1e-9 && det < 1e-9) { continue; }
-                var invd = 1 / det;
-                var tt = (ex * pqx + ey * pqy + ez * pqz) * invd;
-                if (tt < lo || tt > t1) { continue; }
-                var s = (ex * ux + ey * uy + ez * uz) * invd;
-                if (s < 0 || s > 1) { continue; }
-                var rx = ey * uz - ez * uy, ry = ez * ux - ex * uz, rz = ex * uy - ey * ux;  // Q = T x E1(Möller-Truembert)
-                var uu = (ux * rx + uy * ry + uz * rz) * invd;
-                if (uu < 0 || s + uu > 1) { continue; }
+                var ax = tris[j], ay = tris[j + 1], az = tris[j + 2];
+                var ux = tris[j + 3] - ax, uy = tris[j + 4] - ay, uz = tris[j + 5] - az;
+                var vx = tris[j + 6] - ax, vy = tris[j + 7] - ay, vz = tris[j + 8] - az;
+                // 平面法线求交:n = E1 x E2,den = D·n,距离 t = (A−P)·n / den(D 为单位向量 → t 是世界单位)
+                var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                var den = dx * nx + dy * ny + dz * nz;
+                if (den > -1e-6 && den < 1e-6) { continue; }
+                var tt = ((ax - px) * nx + (ay - py) * ny + (az - pz) * nz) / den;
+                if (tt <= tminV || tt >= tmax) { continue; }
+                // 交点 Q = P + t·D,用 Gram 行列式解 Q−A 在基 E1,E2 上的重心 fu,fv
+                var qx = px + dx * tt - ax, qy = py + dy * tt - ay, qz = pz + dz * tt - az;
+                var d00 = ux * ux + uy * uy + uz * uz, d01 = ux * vx + uy * vy + uz * vz, d11 = vx * vx + vy * vy + vz * vz;
+                var den2 = d00 * d11 - d01 * d01;
+                if (den2 <= 0) { continue; }
+                var d20 = qx * ux + qy * uy + qz * uz, d21 = qx * vx + qy * vy + qz * vz;
+                var fu = (d11 * d20 - d01 * d21) / den2, fv = (d00 * d21 - d01 * d20) / den2;
+                if (fu < 0 || fv < 0 || fu + fv > 1) { continue; }
                 return true;
             }
         }

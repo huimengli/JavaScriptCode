@@ -70,3 +70,8 @@
     - [x] 目录 tests/2026-11-27-17-53-16_cc/:common.js(无浏览器桩)+ route_ray.js(射线法)+ route_csm.js(立方体阴影图)+ route_cam.js(单面相机)+ run_all.js(3 轮驱动)
     - [x] 轮1 基线(Fox/cow/beast 单光)、轮2 参数扫描(R/bias/fov/网格)、轮3 多光与变换(1/2/3 光、缩放×2、自转 45°)
     - [x] record_1..3.md + 批次 opinion.md + tests/opinion.md 累积 + 文件夹 README + tree 重建 + 本地 commit(中文)
+- [ ] 2026-11-27-19-06-25 阴影三批次:A 修 rayHit 为规范 Möller–Truembert / B 全向相机(立方体阴影图)shadowMode=csm / C 改 renderer 做逐像素阴影+PCF 软边,分开 commit(→ records/2026-11-27-19-06-25.md)
+    - [x] 批次 A:light.js rayHit 改规范求交(平面法线 + Gram 重心自洽式),3 轮验证全 PASS(Node 19 项 / 四边形平台 12 项 / 浏览器页面 5 项),中文 commit(hash 见 progress.md)
+    - [ ] 批次 B:light.js shadow.mode ray|csm(6 面 R×R 深度图 + 跨面裁剪 + csmR/bias)+ 页面 #shadowMode #csmR #csmBias,3 轮验证,中文 commit
+    - [ ] 批次 C:renderer.js 逐像素阴影遮罩(灯→接收面投影 + taps 抖动 PCF)+ 页面 #pixShadow #pcfTaps #maskBudget,3 轮验证,中文 commit
+    - [ ] 重标 tests/2026-11-27-17-53-16_cc 真值基准(射线法带偏),tests/opinion.md 累积 + tree 重建 + progress.md 记录 hash

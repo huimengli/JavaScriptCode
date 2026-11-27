@@ -4,6 +4,9 @@
 
 53/53 PASS(round1 21/21 math+quat consistency;round2 16/16 cube+painter;round3 16/16 hierarchy+camera+cull+standalone+modes)。Engine verified fit;see tests/2026-10-19-17-23-26_cc/record_{1,2,3}.md。
 
+## 2026-11-27-19-06-25 批次 A:rayHit 数学修复(见 tests/2026-11-27-19-06-25_cc/opinion.md)
+3 轮全 PASS。引擎射线法与投影轮廓真值逐面严格相等(方块 100/100;四边形平台 Fox 75、cow 127、beast 110;三角平台 150/257/222),抽样预算只判子集(零多判),射线法成为无偏真值基准。修掉 ny 叉积分量、Cramer 分量式自洽性、AABB 零厚度误拒三处数学缺陷;selfSkip 量化 13→1。
+
 ## 2026-11-26-17-43-30 — demo.html 移入 testPage\PseudoThreeD_AI.html,3 verification rounds
 
 - 轮 1 PASS:移动 + 改名正确(46 行,UTF-8 无 BOM,仅 5 行 src 重写,原 `item\PseudoThreeD\demo.html` 已删除)。

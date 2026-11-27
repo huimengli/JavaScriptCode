@@ -61,3 +61,13 @@
 - 结论:CSM(用户的『全向相机』想法)在耗时上赢 10~25×,尤其三角多、受光面多;质量受量化限制(结构性漏判,提高 R 不改善)且需 bias;射线法精确、小场景更划算、零内存。详见 tests/2026-11-27-17-53-16_cc/opinion.md。
 - 引擎 4 文件与 `lt_code.js` 未改;tree 重建(149 文件),tests/opinion.md 累积(108 行)。
 | 2026-11-27-17-53-16 | future/AI_PseudoThreeD | e464acb8919671f758a23a0b41f7193c062bcab0 | test(AI): 新增阴影算法线路对比测试文件夹(射线法/立方体阴影图/单面相机),3 轮实测数据 | 未 push(local only) |
+
+## 2026-11-27-19-06-25 — 阴影三批次批次 A:rayHit 求交数学修复(3 轮全 PASS)
+
+- 用户:「都做,分开 commit」→ 批次 A(修 rayHit)/ B(csm)/ C(renderer 逐像素)。
+- 落地:`light.js` rayHit 重写为平面法线求交 + Gram 重心判内(自洽于 Q = A + f·E1 + g·E2);修 `ny` 分量(uz*ux−ux*vz → uz*vx−ux*vz);弃用与 Q 不自洽的 Cramer 分量式(实测 114/125 假命中);AABB 外扩 0.5 只做粗筛(零厚度 slab t0==t1 整块误拒)。
+- 第 1 轮 `tests/2026-11-27-19-06-25_cc/a_verify.js` 19 PASS / 0 FAIL:方块 100=100、Fox 150=150、cow 257=257、beast 222=222(三角平台逐面与投影真值严格相等),预算 500 子集 97/36/8,双光源全暗 0,selfSkip 0 压暗 13 → selfSkip 8 压暗 1。
+- 第 2 轮 `a_round2.js`(页面同款四边形平台 selfSkip 8):Fox 75、cow 127、beast 110 与投影真值逐面一致(漏 0 多 0);budget2000 75/67/6(8/28/44 ms);既有套件 run_all 1 all 复跑一致,其射线基线现无偏。
+- 第 3 轮浏览器(光源模式 + 顶上白光 (0,-300,0)):平台暗格 36 == stats.blocked 36,只有 rgb(255,255,255)/rgb(53,53,53) 两色;`#shadowOn` 关→0 开→36;canvas 暗区 1629 px;`L.rayHit(0,170,0,0,-1,0,470,0,platObj)` = true;dirShadow 使模型自暗 465 面(预期)。
+- 文档:record_1..3.md + 批次 opinion.md + tests/opinion.md 累积(111 行)+ README rayHit 数学段;tree 重建(159 文件)。
+| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | (提交后追加 hash) | fix(AI): 重写 light.js rayHit 求交数学(平面法线+Gram 重心),射线阴影与投影真值逐面一致 | 已本地 commit,未 push |

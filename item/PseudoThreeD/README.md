@@ -95,6 +95,7 @@ E.render();
 - 局限:逐面纯色阴影(一格一个色,不是逐像素阴影图);跨步抽样三角可能漏光(小孔);`selfSkip` 使贴近平台的遮挡体不计(遮挡体搁在平台上时阴影泄漏);被照对象不会给自己投影(模型无自阴影,只有 N·L 明暗)。
 - 验证:`tests/2026-11-27-14-30-00_cc/`(3 轮:Node 19 项数学 + 浏览器像素暗区 + UI/性能/经典兼容),导出图 22 张在 `verify/2026-11-27-14-30-00/`。
 
+- **rayHit 数学(2026-11-27-19-06-25 批次 A 修)**:平面法线法求交 + **Gram 重心**判内(自洽于 Q = A + f·E1 + g·E2);叉积分量 `ny = uz*vx - ux*vz`;Cramer 分量式( (A-P)·(D×E2) 等)与求交点不自洽,已弃用;AABB 外扩 0.5 只做粗筛(零厚度遮挡体 slab `t0==t1` 浮点舍入会整块误拒)。逐面暗格与"以灯为投影中心的中心投影轮廓"独立真值逐面严格相等(Fox 75 / cow 127 / beast 110,四边形平台)。
 ## Verification harness(Node,无浏览器)
 
 `harness.js` stubs `lt_code` + fake canvas ctx(record ops),loads 引擎 4 文件时 `vm.runInThisContext`(never executes lt_code.js),runs 3 rounds:
