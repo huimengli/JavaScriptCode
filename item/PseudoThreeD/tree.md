@@ -1,6 +1,6 @@
 # tree — PseudoThreeD engine
 
-<!-- 重建时间:2026-11-27-12-41-30(新增 tests/2026-11-27-12-24-30_cc、verify/2026-11-27-12-24-30;glbLoader.js、页面、README、Loader README、progress、todo 已更新) -->
+<!-- 重建时间:2026-11-27-14-19-00(新增 light.js、tests/2026-11-27-13-45-00_cc、verify/2026-11-27-13-45-00;页面、README、progress、todo 已更新) -->
 
 ```text
 +-- PseudoThreeD/
@@ -23,15 +23,16 @@
       +-- make_cube_glb.js (3334 B)
       +-- make_preset_data.js (1703 B)
       +-- pyramid.obj (337 B)
-  +-- README.md (12002 B)
+  +-- README.md (15378 B)
   +-- ai_buckup/
     +-- progress.md_2026-11-27-11-59-00.md (17509 B)
   +-- core.js (6905 B)
   +-- harness.js (10917 B)
+  +-- light.js (11920 B)
   +-- math.js (17509 B)
   +-- need_user.md (1272 B)
   +-- objects.js (14039 B)
-  +-- progress.md (10532 B)
+  +-- progress.md (12670 B)
   +-- records/
     +-- 2026-10-19-17-23-26.md (2271 B)
     +-- 2026-11-26-17-38-26.md (1565 B)
@@ -44,6 +45,7 @@
     +-- 2026-11-27-11-43-17.md (4708 B)
     +-- 2026-11-27-12-12-10.md (2508 B)
     +-- 2026-11-27-12-24-30.md (1385 B)
+    +-- 2026-11-27-13-45-00.md (4026 B)
   +-- renderer.js (10187 B)
   +-- tests/
     +-- 2026-10-19-17-23-26_cc/
@@ -96,9 +98,15 @@
       +-- record_1.md (1452 B)
       +-- record_2.md (1052 B)
       +-- record_3.md (1495 B)
-    +-- opinion.md (8839 B)
-  +-- todo.md (5130 B)
-  +-- tree.md (3499 B)
+    +-- 2026-11-27-13-45-00_cc/
+      +-- opinion.md (1893 B)
+      +-- record_1.md (1868 B)
+      +-- record_2.md (1372 B)
+      +-- record_3.md (1853 B)
+      +-- record_4.md (2021 B)
+    +-- opinion.md (11820 B)
+  +-- todo.md (7493 B)
+  +-- tree.md (3903 B)
   +-- verify/
     +-- 2026-11-26-19-41-54/
       +-- README.md (861 B)
@@ -108,14 +116,23 @@
       +-- README.md (482 B)
       +-- fox_textured.png (25591 B)
     +-- 2026-11-27-12-24-30/
-      +-- README.md (610 B)
+      +-- README.md (769 B)
+      +-- compare_L1_L4.png (41289 B)
       +-- fox_L1_pose.png (22898 B)
       +-- fox_L4_pose.png (28220 B)
       +-- fox_level1.png (27524 B)
       +-- fox_level2.png (28496 B)
       +-- fox_level3.png (30942 B)
       +-- fox_level4.png (21000 B)
+    +-- 2026-11-27-13-45-00/
+      +-- README.md (816 B)
+      +-- fox_close_light_left.png (28479 B)
+      +-- fox_close_light_off.png (28160 B)
+      +-- fox_close_light_right.png (28374 B)
+      +-- fox_light_amb_dir.png (27087 B)
+      +-- fox_light_ambient_dir.png (32994 B)
+      +-- fox_light_far.png (31099 B)
+      +-- fox_light_left.png (27080 B)
+      +-- fox_light_point.png (32296 B)
+      +-- fox_light_right.png (27064 B)
 ```
-
-- 非 .gitignore 文件全部列出(工作区根 testPage/PseudoThreeD_AI.html 在页外,见 README.md 使用章节)。
-- 引擎 4 文件 (core/math/objects/renderer) 未改动;Loader 新增 subdivideModel(重心网格细分)。

@@ -55,3 +55,9 @@
     - [x] Loader 新增 `subdivideModel(model, level)`(重心网格细分,面数 576·level² 精确 2304/5184/9216;边中点 UV 与位置逐位一致;父面积守恒 1.000000)
     - [x] 页面 `#texLevel` 1/2/3/4(默认 2)+ 三角重心 UV 双线性采样(全透明权重 0);取色种类 level1→4 = 4→13→40→78;`lastBase` 保存原始模型供 rebuild
     - [x] 3 轮验证全 PASS(Node 细分/采样数值 + 浏览器档位密度与 fps 60/55~60/44/26 + 固定姿态对比/cow 无UV/cube.glb 保色)+ 文档 + 本地 commit(中文,hash 见 progress.md)
+- [x] 2026-11-27-13-45-00 新增光源功能(点光源 / 环境光 / 方向光),代码写入 light.js(→ records/2026-11-27-13-45-00.md)
+    - [x] 新增 `item/PseudoThreeD/light.js`(`Light` class 写法,273 行;环境光/方向光/点光源;factorsAt 逐通道因子(衰减 1/(1+(d/r)²) 实测 0.5/0.2/0.8)、shade 写回 s.c、faceGeom 叉积法线、markers/summary/reset)
+    - [x] 页面接入:`#lightMode`(经典/光源,默认经典)+ 环境光(颜色+强度+开关)+ 方向光(开关+方向xyz+颜色+强度)+ 点光源面板(添加/清空/每行 启用·颜色·强度·半径·xyz·删除)+ `#lightMarkers` + `#twoSided` + `#resetLight` + `#lightStatus` 状态行
+    - [x] `render()` 光源模式逐帧 `L.applyScene()`(法线随自转变化,实测 2304 面×3 光 6.07 ms/帧),经典模式保持 `lightDirty` 与既有行为(切回经典亮度 441~443 复原)
+    - [x] 4 轮验证全 PASS(Node 数学 / 浏览器着色+标记+fps / UI 增删开关恢复+cow+cube+切回经典 / class 改写后复验)+ README 新章节 + tree 重建 + 本地 commit(中文,hash 见 progress.md)
+    - [x] 用户追加要求:`lt_code.PseudoThreeD.Light = class` 写法(不用 IIFE);工具函数改为类方法,页面改 `L = new E.Light()`;改写后重跑 Node 轮 1 + 浏览器复验(追加轮 4)

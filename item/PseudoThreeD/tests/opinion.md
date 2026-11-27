@@ -68,3 +68,19 @@
 - 轮 2 PASS:取色种类 4→13→40→78;fps 60→55→44→26→60;状态行 `细分xN`;console 0。
 - 轮 3 PASS:同姿态 level1(4 色)→ level4(78 色,渐变连续);cow.obj 无 UV 不细分;cube.glb 保 `#3399e6`;优先级不变;关贴图回退模型色;console 0;引擎 diff 空。
 - 局限:引擎每三角一个纯色 → 仍是近似(块状),不是纹理映射;level 越大越接近、帧率越低。详见 tests/2026-11-27-12-24-30_cc/。
+## 2026-11-27-14-02-00 — 新增光源功能(light.js:点光源 + 环境光 + 方向光),3 verification rounds
+
+- 触发:用户「然后添加点光源,全局光源等光源功能,此代码写入light.js中」。
+- 实施:新增 `item/PseudoThreeD/light.js`(267 行,`lt_code.PseudoThreeD.Light`):环境光(颜色+强度+开关)、方向光(方向向量+颜色+强度+开关,内部归一化)、点光源(`addPoint(x,y,z,color,intensity,radius,on)`,衰减 `1/(1+(d/r)²)`)、`twoSided`(背面受光)、`maxFactor`(防过曝)、逐面着色(3 世界顶点叉积法线 + 重心 → `factorsAt` → `shade` → 写回 `s.c`)、`markers` 画光源位置、`summary`/`reset`。引擎 4 文件未改动(填充只用 `s.c`)。
+- 页面:`#lightMode`(经典/光源,默认经典保持旧行为)、环境光颜色+强度+开关、方向光开关+方向xyz+颜色+强度、点光源面板(添加/删除/启用/颜色/强度/半径/xyz)、`#lightMarkers`、`#twoSided`、`#resetLight`、`#lightStatus`;`render()` 里光源模式逐帧重算(法线随自转变化)。
+- 轮 1 PASS:衰减精确(0.5/0.2/0.8);方向光与 twoSided 正确;夹取;退化三角;法线随旋转;cube 12 面 3 色;markers 1/2;enabled=false 0;2304 面×3 光 5.93ms/帧。
+- 轮 2 PASS:light 逐面受光(亮度 335→412→351 随光源位置),twoSided 关 → 202(背面暗),fps 60,classic 保持 443,console 0。
+- 轮 3 PASS:标记像素开/关差 44;强局部高亮 340/283 → 426/340 → 403/373;UI 增删/开关/清空/恢复即时生效;cow.obj 与 cube 同样着色;切回 classic 复原 443;Fox 细分4+2光 fps 19;console 0;引擎 diff 空。
+- 局限:逐面纯色着色(非逐像素光照),面数越多开销越大;`maxFactor` 1.6 防过曝。详见 tests/2026-11-27-13-45-00_cc/。
+
+## 2026-11-27-14-09-00 — light.js 改写为 class 写法(用户要求),追加复验通过
+
+- 用户原话:「`lt_code.PseudoThreeD.Light = class` 用这种写法,不要用IIFE」。
+- 改法:去掉 IIFE,`light.js` 成为 `lt_code.PseudoThreeD.Light = class { ... }`(与引擎 `Tline/Tsurface/Tobject` 一致);`parseColor/clamp255/scaleColor/norm3/prep/setAmbient/setDir/addPoint/remove/clear/factorsAt/shade/faceGeom/shadeObject/applyScene/markers/summary/reset` 全为类方法,`ambient/dir/points/twoSided/maxFactor/enabled/dirty/nextId/_amb/_dirN/_dirCol/_pts` 为实例字段;命名色表留在模块级 `LIGHT_NAMED`。
+- 用法:`var L = new lt_code.PseudoThreeD.Light();`(页面 `L = new E.Light()`),每帧 `L.applyScene(targets)`;实例隔离(两实例点光源互不影响,实测)。
+- 复验(Node + 浏览器)PASS:与 IIFE 版趋势一致(衰减 1.5/1.2/1.6 夹取;twoSided 反向 0;退化三角法线 0;cube 12 面 3 色;法线随 rotX90/rotY90;markers 1/2;enabled=false 0;2304 面×3 光每帧 6.07ms;classic 443;加点光 314→380;标记像素开/关差 44;左光左半区 434;删除行/清空/恢复生效;cow 106 色 fps 60;切回 classic 441;console 0)。详见 tests/2026-11-27-13-45-00_cc/record_4.md。

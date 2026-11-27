@@ -8,7 +8,7 @@
 ## 文件与加载顺序(browser)
 
 ```
-core.js -> math.js -> objects.js -> renderer.js
+core.js -> math.js -> objects.js -> renderer.js -> light.js
 ```
 
 每个文件自-guard(`if (!lt_code.PseudoThreeD)`);跨文件引用解析后调用时间。namespace:`lt_code.PseudoThreeD`(大写 P,与参考小写 `lt_code.pseudoThreeD` 不同时 namespace,case-sensitive 时 no conflict)。
@@ -25,6 +25,7 @@ model/camera hierarchy transform(parent chain)-> view transform -> depth attenua
 | math.js | `vector3`(rotZ/rotX/rotY/rotate/getAngle/toVector2...)`vector2` `Euler`(setFromQuaternion)`Quaternion`(FromEuler/FromAxisAngle/rotateVector/multiplyQuaternions/slerp...) |
 | objects.js | `Tobject` `Tline` `Tsurface` `cubeTobject`(8点,12线,6面) |
 | renderer.js | `render(list,w,c,r)` `draw` `drawPoint` `drawLine` `setCamera(pos,euler)` `worldOf` `viewOf` |
+| light.js | `Light` class(见下节光源):`setAmbient` `setDir` `addPoint` `remove` `clear` `factorsAt` `shade` `faceGeom` `shadeObject` `applyScene` `markers` `summary` `reset` |
 
 ## 使用
 
@@ -43,6 +44,7 @@ E.render();
 - 场景:cube 中心位于世界原点 (0,0,0),相机 (0,0,-300) 且朝向无旋转 —— 中心投影 `k = 1 - 300/900`,正好落在画布中心 (400,300)(实测包围盒中心 399.5,297)。cube 自转由 `requestAnimationFrame` 驱动(2026-11-26-19-41-54:50 ms `setInterval` = 20 fps → rAF + delta-time,实测 60 fps);另有一条独立 Tline(基色 `#0a0`)作参考。
 - UI(右上角面板,2026-11-26-18-58-15 扩展,2026-11-26-19-41-54 再加模型区):光照颜色、背景颜色(两个 `input[type=color]`);旋转模式(下拉:`关闭/绕X/绕Y/绕Z/绕XY`);FPS 显示器(开关);鼠标操作(开关,左键拖拽旋转 / 右键拖拽移动);模型(下拉:无/cow.obj/beast.obj/Fox.glb/cube.obj/cube.glb + 本地文件 `.obj/.glb` + 面数预算 全部/2000/6000/20000 + 模型点标记开关 + 自适应尺寸开关 + 卸载按钮 + 模型状态行)。
 - 新增(2026-11-26-21-38-11):`显示 cube` 开关(默认开,**加载模型时自动关闭**,卸载模型时自动恢复;显隐由注册表增删 `cube.Tobject` 键实现,引擎无需改动);`显示绿色参考线` 开关(默认开,隐藏时删除 `PTD.lines` 里那条线);**滚轮缩放模型**(canvas `wheel` 每格 ×1.1 / ÷1.1,范围 0.02~50,写入 `modelObj.transform.scale`,状态行显示『缩放』值)。
+- 新增(2026-11-27-13-45-00):**光照模式**选择器 `经典(全局光照色逐面乘)` / `光源(light.js)`(默认经典,行为与旧版一致);环境光(颜色+强度+开关)、方向光(开关 + 方向 x/y/z + 颜色 + 强度)、点光源面板(`添加点光源` / `清空点光源` / 每行:启用 + 名称 + 颜色 + 强度 + 半径 + x/y/z + `删除`)、`画光源位置`(把启用点光画成画面上的小圆点)、`双面受光`(背面是否受光)、`恢复默认光照`、`#lightStatus` 状态行(模式 + `Light.summary()`)。见下节。
 - 新增(2026-11-27-12-24-30):**贴图细分**选择器 `1/2/3/4`(默认 2):`Loader.subdivideModel` 把每个三角按重心网格细分成 `level²` 个小三角(位置与 UV 线性插值),小三角 UV 跨度小 → 逐面取色的分辨率提高 `level²` 倍;面色改为**三角重心 UV 的双线性采样**(全透明像素权重 0)。实测 Fox 取色种类 level1→4 = 4→13→40→78,帧率 60→55~60→44→26;同姿态(level4)腿部/耳部出现连续渐变,接近标准渲染观感(对比图见 verify/2026-11-27-12-24-30)。无 UV 的 obj 模型不会被细分;`rebuildModel()` 用原始模型按当前档位重建。
 - 新增(2026-11-27-11-43-17):**贴图着色**开关(默认开)与**模型颜色**选择器(默认关)。面色优先级:**贴图逐面采样 > GLB 材质 baseColorFactor > 模型颜色(只覆盖无材质色的面) > 引擎默认 `#999`**。`Loader.parseGlb` 新增解析 `TEXCOORD_0`(`model.uvs`)、`faceTex`、`textures`(内嵌 PNG 字节);页面用 `new Blob` + `createImageBitmap`(回退 `Image`)解码一次并缓存整块 `getImageData`,每个三角取 3 个 UV 最近像素的平均色(glTF UV 原点左上)。实测 Fox.glb → 32 种毛色(主色 `rgb(219,135,41)`),cube.glb 的 `#3399e6` 不会被模型颜色覆盖;逐面 3 像素平均是近似(块状),不是纹理映射(引擎无 UV 插值)。
 - **鼠标与自转作用到「当前激活对象」(2026-11-26-22-04-47)**:`activeObj()` = 有模型时 `modelObj`、无模型时页面 demo cube;`applyPose()` 把自转角度(`rotX/rotY/rotZ` + 鼠标 `userRotX/userRotY`)与位置(`pos.x/pos.y`)写到激活对象。原来只写 `cube.Tobject`(`applyPose()` 180-182 行),模型是注册表里另一个独立 Tobject 从不被写;模型加载后 cube 自动隐藏 → 拖拽作用在看不见的对象上,这就是「鼠标操作不能操作模型」的根因。现在左键拖拽旋转模型、右键拖拽移动模型、旋转模式让模型自转(实测模型 40°/s + 20°/s),卸载后自动回到 cube;状态行显示作用目标(如 `鼠标旋转→cow.obj`),`activeName()` 用页面记录的模型文件名(不是 Loader 的默认名 `"obj"`)。
@@ -66,6 +68,18 @@ E.render();
 - 实测帧率:默认(cube)60;Fox.glb 576 面 60;cow 预算 2000 → 58;beast 预算 2000 → 60;cow 全量 5804 → 18;beast 预算 20000 → 12;beast 全量约 2(Canvas2D painter 逐面 fill 的固有代价,用面数预算保 fps ≥ 25)。开启引擎背面剔除反而降帧(cow 全量 18 → 9),故不作默认优化。
 - 验证产物(截图/导出图)全部写入工作区内 `verify/<时间>/`,不写工作区外(用户 2026-11-26 规则)。
 > 历史:2026-11-26-17-38-26 曾发现页面启动守卫为循环条件(画布空白,引擎本身正常),登记于 need_user.md Q1;2026-11-26-17-54-43 已按用户授权修复(见上),Q1 status=done。
+
+## 光源(light.js,2026-11-27-13-45-00 新增)
+
+- 写法:`lt_code.PseudoThreeD.Light = class { ... }`(与引擎 `Tline`/`Tsurface`/`Tobject` 的 class 写法一致,用户 2026-11-27 指定,不用 IIFE)。用法 `var L = new lt_code.PseudoThreeD.Light();`。引擎 4 文件与 `lt_code.js` 未改动。
+- 三类光源:`ambient`(颜色 + 强度 + 开关,均匀,不做 Lambert)、`dir`(方向向量 + 颜色 + 强度 + 开关,内部归一化,`N·L` 逐面系数)、点光源列表 `addPoint({x,y,z,color,intensity,radius,on})`(**世界坐标**,衰减 `1/(1+(d/radius)²)` —— d=radius 时衰减 0.5、2r 时 0.2、r/2 时 0.8,实测精确)。
+- 逐面着色:面的 3 个世界顶点(经 `PTD.applyMap`)叉积得单位法线 + 重心 → `factorsAt(重心, 法线)` 得逐通道因子(夹到 0~`maxFactor`=1.6 防过曝)→ `shade(基色, 因子)` 得 `rgb(r,g,b)`(夹 0~255)写回 `s.c`(引擎 renderer 填充只用 `s.c`)。基色取 `baseColor`(页面记录的贴图/材质/模型色)→ 保持优先级 **贴图 > baseColorFactor > 模型色 > `#999`**。
+- 开关:`twoSided`(true 用 `|N·L|` 背面也受光;false 时 `N·L` 为负记 0,实测 Fox 亮度 409 → 202 变暗)、`enabled`(false 时 `applyScene` 不动任何颜色)、`dirty`(光源参数改动后自动重算缓存)。
+- `applyScene(targets)` 参数可省(默认 `PTD.sceneTargets()`),单对象也接受(用 `targets.transform` 判定);`markers(radius)` 用 `PTD.drawPoint`(接受世界坐标)把启用点光画成小圆点;`summary()` 状态行;`reset()` 恢复默认(环境白 0.35 / 方向 (0,-0.4,-1) 0.65 / 清空点光)。
+- 页面渲染:`render()` 在**光源模式**逐帧调 `L.applyScene()`(面法线随自转变化,必须逐帧重算),在**经典模式**保持 `lightDirty` 脏标记的旧行为;实测开销:Fox 细分2(2304 面)× 3 点光 ≈ 5.9~6.1 ms/帧(60 fps 预算 16.7 ms),细分3(5184 面)+ 1 光 fps 33~41,细分4 + 2 光 fps 19。
+- 效果实测:无点光(环境+方向)基线左右半区亮度 340/283;点光在左 (-150,0,-60,强度2,半径80) → 426/340(左更亮);移到右 → 403/373(右更亮、左回落);标记像素 开 95 → 关 51(差 44 = 标记点);切回经典亮度 441~443 与旧版一致;cow.obj(无 UV,基色 `#999`)与 cube 同样被逐面着色。
+- 局限(如实记录):逐面纯色着色(每面一个色),不是逐像素光照/法线插值;面数越多开销越大。真逐像素纹理映射需改 `renderer.js`(未授权)。
+- 验证:`tests/2026-11-27-13-45-00_cc/`(4 轮:Node 数学 + 浏览器着色/标记/fps + UI 增删与恢复 + class 改写后复验),导出图在 `verify/2026-11-27-13-45-00/`。
 
 ## Verification harness(Node,无浏览器)
 

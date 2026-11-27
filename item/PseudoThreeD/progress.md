@@ -79,3 +79,15 @@
 - 只改写**未 push** 的 2 条提交(`git rebase -i HEAD~2` + 自定义 editor 脚本重写入中文标题与正文;`lt_code.js` 的本地改动先 `git stash push -- lt_code.js` 再 `stash pop` 恢复,未被卷入提交)。已推送历史 `aefb3238` 及更早未动(改写会让本地与远端分叉,需用户另行决定)。
 - 旧 → 新 hash:421beadb72e52ad6be3a6b7b744a0466abfccc45 → 32b88b5731b28acab1d056711827992ff410fa8f(`feat(AI): 支持 GLB 贴图取色与模型颜色选择器`);db81e9900bb3688b8506b8a120a86de24dcc783c → 78c829f7114af35eafd5f8b8cc030e50861815c3(`docs(AI): 记录贴图取色提交 hash,更新 Loader 与项目文档,重建 tree,3 轮测试`)。上表旧行保留(不改写历史)。
 - 约定:以后新提交一律中文标题与正文(保留 `type(AI):` 前缀),已记入 todo.md。- 用户规则(2026-11-27-12-12-10):不改写已推送提交;提交信息一律中文(保留 `type(AI):` 前缀)。后续 docs 提交 `92acc12…`(中文)记录了本次映射。
+
+### 光源模块 light.js(2026-11-27-13-45-00,records/2026-11-27-13-45-00.md)
+
+- 需求:「然后添加点光源,全局光源等光源功能,此代码写入light.js中」;追加:「`lt_code.PseudoThreeD.Light = class` 用这种写法,不要用IIFE」。
+- 实施:`item/PseudoThreeD/light.js`(273 行,`Light` class)—— 环境光(颜色+强度+开关)、方向光(方向向量归一化 + 颜色 + 强度 + 开关)、点光源(世界坐标 x,y,z + 颜色 + 强度 + 半径,衰减 `1/(1+(d/r)²)`),`twoSided`、`maxFactor` 1.6;逐面 3 世界顶点叉积法线 + 重心 → `factorsAt` → `shade` 写回 `s.c`(引擎填充只用 `s.c`,基色取 `baseColor` 保持贴图优先级);`markers` 用 `drawPoint` 画光源位置;`summary`/`reset`。引擎 4 文件与 `lt_code.js` 未改动。
+- 页面:`#lightMode` 经典/光源(默认经典)、环境光/方向光控件、点光源面板(添加/清空/行内启用·颜色·强度·半径·xyz·删除)、`#lightMarkers`、`#twoSided`、`#resetLight`、`#lightStatus`;`L = new E.Light()`;`render()` 光源模式逐帧 `L.applyScene()`,经典模式保持 `lightDirty`。
+- 4 轮全 PASS(轮1 Node 数学;轮2 浏览器着色/标记/fps;轮3 UI 增删+cow+cube+切回经典;轮4 class 改写后复验):衰减 0.5/0.2/0.8;twoSided 关 409→202;标记像素差 44;基线左右 340/283 → 左光 426/340 → 右光 403/373;2304 面×3 光 6.07 ms/帧;Fox 细分3+光 fps 33~41、细分4+2光 19;classic 441~443;console 0;`git diff` 对引擎 4 文件为空(仅既有 `M lt_code.js` 2 行未卷入)。
+- 文档:README 新「光源」章节与 UI 条目、加载顺序加 light.js、API 表;tree.md 重建;tests/2026-11-27-13-45-00_cc/(record_1..4 + opinion)+ tests/opinion.md 累积;verify/2026-11-27-13-45-00/(7 张导出图 + README)。
+- 局限:逐面纯色着色(非逐像素光照/法线插值);面数越多开销越大;真逐像素纹理映射需改 renderer.js(未授权)。
+
+| 2026-11-27-14-20-00 | future/AI_PseudoThreeD | 2116376fa9f92d26e726cfc97182c0a16d424d74 | feat(AI): light.js 新增光源模块(环境光+方向光+点光源),页面接入光源模式 | 未 push(local only) |
+| 2026-11-27-14-20-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): 记录光源模块提交 hash,README 光源章节,tree 重建,4 轮测试与导出图 | 未 push(local only) |
