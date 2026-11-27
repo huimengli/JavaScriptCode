@@ -57,6 +57,9 @@
 | 2026-11-26-21-53-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record cube-hide/wheel-zoom commit hash, README UI + reference line answer, rebuild tree, 3 rounds tests | 未 push(local only) |
 | 2026-11-26-22-17-30 | future/AI_PseudoThreeD | 39aeb1c1431df0a174a441e22575ee5c1aad9bfa | feat(AI): mouse drag and auto rotation drive the active object (loaded model first, cube otherwise) | 未 push(local only) |
 | 2026-11-26-22-18-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record active-object commit hash, README mouse target, rebuild tree, 3 rounds tests | 未 push(local only) |
+| 2026-11-27-12-20-00 | future/AI_PseudoThreeD | 92acc1215027e867ba5b4aa72f9c4946ab1303d0 | docs(AI): 记录提交信息改中文的 hash 映射,更新 progress 与 todo | 未 push(local only) |
+| 2026-11-27-12-22-30 | future/AI_PseudoThreeD | 0fa0ec11d9ff6a102a42abff62735b2125f53ddd | docs(AI): 记录用户规则(不改写已推送提交、提交信息用中文)与本次结果 | 未 push(local only) |
+
 | 2026-11-27-12-08-00 | future/AI_PseudoThreeD | 421beadb72e52ad6be3a6b7b744a0466abfccc45 | feat(AI): support GLB texture color sampling and a model color picker | 未 push(local only) |
 | 2026-11-27-12-08-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record texture-color commit hash, README + Loader README UV/texture section, rebuild tree, archive progress, 3 rounds tests | 未 push(local only) |### 提交信息改中文(2026-11-27-12-12-10,records/2026-11-27-12-12-10.md)
 
