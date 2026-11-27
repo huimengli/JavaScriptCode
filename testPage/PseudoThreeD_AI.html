@@ -67,6 +67,22 @@
         颜色 <input type="color" id="dirColor" value="#ffffff" /> 强度 <input type="range" id="dirInt" min="0" max="1.5" step="0.05" value="0.65" /></label>
     <label>点光源 <button id="addLight" type="button">添加点光源</button> <button id="clearLights" type="button">清空点光源</button> <input type="checkbox" id="lightMarkers" checked="checked" /> 画光源位置 <input type="checkbox" id="twoSided" checked="checked" /> 双面受光 <button id="resetLight" type="button">恢复默认光照</button></label>
     <div id="lightList"></div>
+    <label>白色平台 <input type="checkbox" id="platOn" checked="checked" /> 网格
+        <select id="platGrid">
+            <option value="8">8x8</option>
+            <option value="24" selected="selected">24x24</option>
+            <option value="32">32x32</option>
+            <option value="48">48x48</option>
+        </select>
+    宽 <input type="number" id="platSize" value="500" step="20" style="width:60px" /> y(下方) <input type="number" id="platY" value="170" step="10" style="width:60px" /> 颜色 <input type="color" id="platColor" value="#ffffff" />
+    <input type="checkbox" id="shadowOn" checked="checked" /> 点光源阴影 浓度 <input type="range" id="shadowDark" min="0" max="0.9" step="0.05" value="0.65" />
+    遮挡面预算 <select id="blockerBudget">
+        <option value="500">500</option>
+        <option value="1000">1000</option>
+        <option value="2000" selected="selected">2000</option>
+        <option value="4000">4000</option>
+    </select></label>
+    <div id="shadowStatus">白色平台:开 网格24x24 y=170 宽500 阴影:开 遮挡体:无</div>
     <div id="lightStatus">光照:经典</div>
     <button id="unloadModel" type="button">卸载模型</button>
     <div id="fpsVal"></div>
@@ -113,6 +129,17 @@ var statusBase = "";
 var refLine = null;
 var lightMode = "classic";   // classic = 页面 tint;light = Light(light.js)逐面着色
 var lightMarkers = true;     // 在画面上把启用的点光源画成小圆点
+var platObj = null;          // 白色平台(一个 Tobject,每格一个 4 点 Tsurface)
+var platVisible = true;
+var platGrid = 24;
+var platSize = 500;
+var platY = 170;             // 引擎 y 向下,正值在模型下方
+var platColor = "#ffffff";
+var shadowOn = true;         // 点光源阴影(射线遮挡测试)
+var shadowDark = 0.65;
+var blockerBudget = 2000;
+var shadowProxy = null;      // 遮挡体:未细分原始模型的 Tobject(每帧同步 modelObj 的 transform,不参与渲染)
+var frameCount = 0;
 var L = null;                // light.js 的 PTD.Light(初始化后赋值)
 var UI = {};               // 光照 UI 元素缓存
 var texOn = true;
@@ -192,15 +219,20 @@ function tickFps() {
 
 function render() {
     if (lightMode === "light" && L != null) {
+        syncShadowProxy();
+        L.setBlockers(shadowOn && shadowProxy != null ? [shadowProxy] : []);
         L.applyScene();
+        if (frameCount % 10 === 0) { setShadowStatus(); }
     } else if (lightDirty) {
         applyLight();
         lightDirty = false;
+        setShadowStatus();
     }
     E.render();
     if (lightMode === "light" && lightMarkers && L != null) {
         L.markers(4);
     }
+    frameCount++;
     frames++;
     tickFps();
 }
@@ -459,6 +491,11 @@ function addModel(model, srcName, keepZoom) {
     }
     modelObj = Loader.toTobject(srcModel, { scale: s, markers: markersOn, maxTriangles: budget });
     recordBase(modelObj);
+    // 阴影遮挡体用未细分的原始模型(Tobject 构造会注册进 PTD.objects,这里立刻注销,只当几何用不渲染)
+    shadowProxy = Loader.toTobject(model, { scale: s, markers: false, maxTriangles: 0 });
+    delete E.objects[shadowProxy.UUID];
+    // selfOf:这个代理是 modelObj 的投影体,模型自己的面不计算被自己遮挡(见 light.js rayHit)
+    shadowProxy.selfOf = modelObj;
     // 加载模型时自动隐藏 cube(页面 demo cube 与模型是两个独立 Tobject,sceneTargets 都会画)
     document.getElementById("cubeOn").checked = false;
     setCubeVisible(false);
@@ -490,6 +527,7 @@ function removeModel() {
     if (modelObj != null) {
         delete E.objects[modelObj.UUID];
         modelObj = null;
+        shadowProxy = null;
         statusBase = "";
         texStatus = "";
         lastTexApplied = 0;
@@ -634,6 +672,7 @@ function syncGlobalLight() {
     L.setAmbient({ color: UI.ambColor.value, intensity: parseFloat(UI.ambInt.value), on: UI.ambOn.checked === true });
     L.setDir({ x: parseFloat(UI.dirX.value) || 0, y: parseFloat(UI.dirY.value) || 0, z: parseFloat(UI.dirZ.value) || 0, color: UI.dirColor.value, intensity: parseFloat(UI.dirInt.value), on: UI.dirOn.checked === true });
     L.twoSided = UI.twoSided.checked === true;
+    L.setShadow({ dark: parseFloat(UI.shadowDark.value), maxFaces: parseInt(UI.blockerBudget.value, 10) || 0 });
     L.enabled = lightMode === "light";
     lightDirty = true;
     setLightStatus();
@@ -675,7 +714,7 @@ function lightRow(p) {
     var del = document.createElement("button");
     del.type = "button";
     del.textContent = "删除";
-    function dirty() { lightDirty = true; setLightStatus(); render(); }
+    function dirty() { lightDirty = true; if (L != null) { L.dirty = true; } setLightStatus(); render(); }
     on.onchange = function () { p.on = on.checked === true; dirty(); };
     color.onchange = function () { p.color = color.value; dirty(); };
     inten.oninput = function () { p.intensity = parseFloat(inten.value); dirty(); };
@@ -774,11 +813,100 @@ function bindLightUI() {
         UI.dirInt.value = "0.65";
         UI.dirOn.checked = true;
         UI.twoSided.checked = true;
+        shadowOn = true;
+        shadowDark = 0.65;
+        blockerBudget = 2000;
+        UI.shadowOn.checked = true;
+        UI.shadowDark.value = "0.65";
+        UI.blockerBudget.value = "2000";
+        L.setShadow({ on: true, dark: 0.65, dirShadow: true, maxFaces: 2000 });
         renderLightRows();
+        setShadowStatus();
         lightDirty = true;
         render();
     });
     renderLightRows();
+}
+
+/**白色平台:一个 Tobject(位置 y = platY)+ 每格一个 4 点 Tsurface(引擎单色多边形);基色白色走 recordBase*/
+function buildPlatform() {
+    if (platObj != null) {
+        delete E.objects[platObj.UUID];
+        platObj = null;
+    }
+    var n = platGrid, half = platSize / 2, step = platSize / n;
+    var obj = new E.Tobject(0, platY, 0, 0, 0, 0);
+    var grid = [], i, j;
+    for (i = 0; i <= n; i++) {
+        for (j = 0; j <= n; j++) { grid.push(new E.vector3(-half + i * step, 0, -half + j * step)); }
+    }
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < n; j++) {
+            var a = grid[j * (n + 1) + i], b = grid[j * (n + 1) + i + 1], c = grid[(j + 1) * (n + 1) + i + 1], d = grid[(j + 1) * (n + 1) + i];
+            obj.surface.push(new E.Tsurface(obj.UUID, platColor, a, b, c, d));
+        }
+    }
+    recordBase(obj);
+    platObj = obj;
+    setPlatVisible(platVisible);
+}
+
+/**平台显隐:注册表增删键(与 cube/参考线同一手法)*/
+function setPlatVisible(v) {
+    platVisible = v === true;
+    if (platObj == null) { return; }
+    if (platVisible) {
+        E.objects[platObj.UUID] = platObj;
+    } else {
+        delete E.objects[platObj.UUID];
+    }
+}
+
+/**遮挡体是未细分的原始模型(细分只提高取色分辨率,遮挡测试不需要那么多面);每帧把 modelObj 的 transform 抄过来,世界位置一致*/
+function syncShadowProxy() {
+    if (shadowProxy == null || modelObj == null) { return; }
+    var a = modelObj.transform, b = shadowProxy.transform;
+    b.scale.x = a.scale.x;
+    b.scale.y = a.scale.y;
+    b.scale.z = a.scale.z;
+    b.eulerAngle.x = a.eulerAngle.x;
+    b.eulerAngle.y = a.eulerAngle.y;
+    b.eulerAngle.z = a.eulerAngle.z;
+    b.position.x = a.position.x;
+    b.position.y = a.position.y;
+    b.position.z = a.position.z;
+}
+
+function shadowStatusLine() {
+    var st = L == null ? null : L.shadowStats();
+    return "白色平台:" + (platVisible ? "开" : "关") + " 网格" + platGrid + "x" + platGrid + " y=" + platY + " 宽" + platSize +
+        " 阴影:" + (shadowOn ? "开 浓度" + shadowDark : "关") + " 遮挡体:" + (shadowProxy != null ? lastName + " 面" + shadowProxy.surface.length : "无") +
+        (st == null ? "" : " 遮挡三角" + st.tri + " 本帧阴影面" + st.blocked + "/" + st.faces);
+}
+
+function setShadowStatus() {
+    document.getElementById("shadowStatus").textContent = shadowStatusLine();
+}
+
+/**平台与阴影控件绑定(在 started 块里调用)*/
+function bindPlatformUI() {
+    UI.platOn = document.getElementById("platOn");
+    UI.platGrid = document.getElementById("platGrid");
+    UI.platSize = document.getElementById("platSize");
+    UI.platY = document.getElementById("platY");
+    UI.platColor = document.getElementById("platColor");
+    UI.shadowOn = document.getElementById("shadowOn");
+    UI.shadowDark = document.getElementById("shadowDark");
+    UI.blockerBudget = document.getElementById("blockerBudget");
+    UI.platOn.addEventListener("change", function () { setPlatVisible(UI.platOn.checked === true); setShadowStatus(); render(); });
+    UI.platGrid.addEventListener("change", function () { platGrid = parseInt(UI.platGrid.value, 10) || 8; buildPlatform(); setShadowStatus(); render(); });
+    UI.platSize.addEventListener("input", function () { platSize = parseFloat(UI.platSize.value) || 500; buildPlatform(); setShadowStatus(); render(); });
+    UI.platY.addEventListener("input", function () { platY = parseFloat(UI.platY.value) || 0; buildPlatform(); setShadowStatus(); render(); });
+    UI.platColor.addEventListener("input", function () { platColor = UI.platColor.value; buildPlatform(); setShadowStatus(); render(); });
+    UI.shadowOn.addEventListener("change", function () { shadowOn = UI.shadowOn.checked === true; if (L != null) { L.setShadow({ on: shadowOn }); } setShadowStatus(); render(); });
+    UI.shadowDark.addEventListener("input", function () { shadowDark = parseFloat(UI.shadowDark.value); if (L != null) { L.setShadow({ dark: shadowDark }); } render(); });
+    UI.blockerBudget.addEventListener("change", function () { blockerBudget = parseInt(UI.blockerBudget.value, 10) || 0; if (L != null) { L.setShadow({ maxFaces: blockerBudget }); } setShadowStatus(); render(); });
+    setShadowStatus();
 }
 
 lt_code.onload = function(){
@@ -836,6 +964,8 @@ lt_code.onload = function(){
         });
         Loader = E.Loader;
         bindLightUI();
+        buildPlatform();
+        bindPlatformUI();
         document.getElementById("modelSel").addEventListener("change", function () {
             if (this.value === "") {
                 removeModel();

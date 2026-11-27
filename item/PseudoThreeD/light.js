@@ -21,6 +21,15 @@ lt_code.PseudoThreeD.Light = class {
         this.enabled = true;
         this.dirty = true;
         this.nextId = 1;
+        /**阴影:{on 开关;dark 阴影浓度(全部点光被挡时环境/方向乘 1-dark);dirShadow 方向光也做遮挡测试;maxFaces 遮挡三角预算(跨步抽样)}*/
+        this.shadow = { on: true, dark: 0.65, dirShadow: true, maxFaces: 2000, selfSkip: 8 };
+        /**遮挡体:来源对象(每帧 setBlockers 传入)与世界三角+包围盒缓存*/
+        this._blockersRaw = null;
+        this._blockers = [];
+        /**最近一次 factorsCore 是否处于"所有点光源都被挡"的阴影态*/
+        this._lastBlocked = false;
+        /**本帧统计 {faces 参与着色面, blocked 阴影面, tri 遮挡三角}*/
+        this._stats = { faces: 0, blocked: 0, tri: 0 };
         this._amb = null;
         this._dirN = null;
         this._dirCol = null;
@@ -60,8 +69,9 @@ lt_code.PseudoThreeD.Light = class {
         return { x: x / len, y: y / len, z: z / len };
     }
 
-    /**把光源缓存重算(光源参数改动后自动调用)*/
+    /**把光源缓存与遮挡三角重算(光源/遮挡体参数改动后自动调用;dirty=false 时直接复用缓存)*/
     prep() {
+        if (!this.dirty) { return; }
         this._amb = this.ambient.on ? this.scaleColor(this.parseColor(this.ambient.color), this.ambient.intensity) : null;
         this._dirN = null;
         this._dirCol = null;
@@ -77,8 +87,126 @@ lt_code.PseudoThreeD.Light = class {
             out.push({ id: p.id, x: p.x, y: p.y, z: p.z, r: p.radius > 0 ? p.radius : 1e6, col: this.scaleColor(this.parseColor(p.color), p.intensity) });
         }
         this._pts = out;
+        if (this._blockersRaw != null && this._blockersRaw.length > 0) { this.prepBlockers(); }
+        else { this._blockers = []; }
         this.dirty = false;
     }
+
+    /**设置阴影参数(on/dark/dirShadow/maxFaces 可省)*/
+    setShadow(opts) {
+        if (opts.on != null) { this.shadow.on = opts.on; }
+        if (opts.dark != null) { this.shadow.dark = opts.dark; }
+        if (opts.dirShadow != null) { this.shadow.dirShadow = opts.dirShadow; }
+        if (opts.maxFaces != null) { this.shadow.maxFaces = opts.maxFaces; }
+        if (opts.selfSkip != null) { this.shadow.selfSkip = opts.selfSkip; }
+        this.dirty = true;
+        return this.shadow;
+    }
+
+    /**设置遮挡体对象列表(Tobject 数组;模型每帧 transform 变化,所以每帧传入)*/
+    setBlockers(list) {
+        this._blockersRaw = list == null ? null : list;
+        this.dirty = true;
+        return this._blockersRaw == null ? 0 : this._blockersRaw.length;
+    }
+
+    /**把遮挡体对象的世界三角(带包围盒)缓存进内存;maxFaces 用跨步抽样(等距抽面)控制开销
+     * 遮挡体用未细分的原始模型最划算:细分只提高取色分辨率,遮挡测试不需要那么多面
+     */
+    prepBlockers() {
+        var PTD = lt_code.PseudoThreeD;
+        var raw = this._blockersRaw, out = [], i, j, k;
+        var budget = this.shadow.maxFaces > 0 ? this.shadow.maxFaces : 0;
+        var triTotal = 0;
+        for (i = 0; i < raw.length; i++) {
+            var obj = raw[i];
+            var ss = obj.surface == null ? [] : obj.surface;
+            var n = ss.length;
+            if (n === 0) { continue; }
+            var stride = budget > 0 && n > budget ? Math.ceil(n / budget) : 1;
+            var tris = [];
+            var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity, minz = Infinity, maxz = -Infinity;
+            for (j = 0; j < n; j += stride) {
+                var pts = ss[j].points;
+                if (pts.length < 3) { continue; }
+                var a = PTD.applyMap(obj, pts[0]), b = PTD.applyMap(obj, pts[1]), c = PTD.applyMap(obj, pts[2]);
+                tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+                var base = tris.length - 9;  // AABB 要统计刚 push 进去的这一组,不是 tris[0..8]
+                for (k = 0; k < 9; k += 3) {
+                    var vx = tris[base + k], vy = tris[base + k + 1], vz = tris[base + k + 2];
+                    if (vx < minx) { minx = vx; }
+                    if (vx > maxx) { maxx = vx; }
+                    if (vy < miny) { miny = vy; }
+                    if (vy > maxy) { maxy = vy; }
+                    if (vz < minz) { minz = vz; }
+                    if (vz > maxz) { maxz = vz; }
+                }
+            }
+            if (tris.length > 0) {
+                out.push({ src: obj, self: obj.selfOf == null ? null : obj.selfOf, tris: tris, minx: minx, maxx: maxx, miny: miny, maxy: maxy, minz: minz, maxz: maxz });
+                triTotal += tris.length / 9;
+            }
+        }
+        this._blockers = out;
+        this._stats.tri = triTotal;
+    }
+
+    /**射线 P + t*D(tmin <= t <= tmax)是否撞到遮挡三角;先用包围盒 slab 拒绝整块遮挡体(会先确保缓存是新的)
+     * tmin(默认 8 世界单位):着色面中心就在遮挡体表面上,0~tmin 内的交点是自交/邻接三角,不算遮挡
+     */
+    rayHit(px, py, pz, dx, dy, dz, tmax, tmin, skip) {
+        this.prep();
+        // tmin:射线起点常在遮挡面上(面中心),太近的交点是自交,忽略
+        var lo = tmin == null ? 1.5 : tmin;
+        var B = this._blockers, i, j, k;
+        // skip:被着色对象不算遮挡 —— 模型的遮挡代理标记 selfOf = 模型本体,模型自身的面不受自己的投影影响(只有 N·L 明暗);
+        // 平台等接收面(不是遮挡体)则完整吃到模型投影的阴影
+        for (i = 0; i < B.length; i++) {
+            var b = B[i];
+            if (skip != null && (b.src === skip || b.self === skip)) { continue; }
+            var o = [px, py, pz], d = [dx, dy, dz];
+            var lo = [b.minx, b.miny, b.minz], hi = [b.maxx, b.maxy, b.maxz];
+            var t0 = 0, t1 = tmax, ok = true;
+            for (k = 0; k < 3; k++) {
+                if (d[k] === 0) {
+                    if (o[k] < lo[k] || o[k] > hi[k]) { ok = false; break; }
+                } else {
+                    var inv = 1 / d[k];
+                    var ta = (lo[k] - o[k]) * inv, tb = (hi[k] - o[k]) * inv;
+                    if (ta > tb) { var tmp = ta; ta = tb; tb = tmp; }
+                    if (ta > t0) { t0 = ta; }
+                    if (tb < t1) { t1 = tb; }
+                    if (t0 > t1) { ok = false; break; }
+                }
+            }
+            if (!ok) { continue; }
+            var tris = b.tris;
+            for (j = 0; j < tris.length; j += 9) {
+                var ex = tris[j] - px, ey = tris[j + 1] - py, ez = tris[j + 2] - pz;
+                var ux = tris[j + 3] - tris[j], uy = tris[j + 4] - tris[j + 1], uz = tris[j + 5] - tris[j + 2];
+                var vx = tris[j + 6] - tris[j], vy = tris[j + 7] - tris[j + 1], vz = tris[j + 8] - tris[j + 2];
+                var pqx = dy * vz - dz * vy, pqy = dz * ux - dx * vz, pqz = dx * vy - dy * ux;
+                var det = ux * pqx + uy * pqy + uz * pqz;
+                if (det > -1e-9 && det < 1e-9) { continue; }
+                var invd = 1 / det;
+                var tt = (ex * pqx + ey * pqy + ez * pqz) * invd;
+                if (tt < lo || tt > t1) { continue; }
+                var s = (ex * ux + ey * uy + ez * uz) * invd;
+                if (s < 0 || s > 1) { continue; }
+                var rx = ey * uz - ez * uy, ry = ez * ux - ex * uz, rz = ex * uy - ey * ux;  // Q = T x E1(Möller-Truembert)
+                var uu = (ux * rx + uy * ry + uz * rz) * invd;
+                if (uu < 0 || s + uu > 1) { continue; }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**阴影统计(状态行用):本帧着色面/阴影面/遮挡三角/开关*/
+    shadowStats() {
+        return { faces: this._stats.faces, blocked: this._stats.blocked, tri: this._stats.tri, on: this.shadow.on && this._blockers.length > 0, dark: this.shadow.dark };
+    }
+
 
     /**设置环境光(color/intensity/on 可省)*/
     setAmbient(opts) {
@@ -138,29 +266,40 @@ lt_code.PseudoThreeD.Light = class {
         this.dirty = true;
     }
 
-    /**一点在一组光源下的逐通道受光因子 [fr,fg,fb](夹到 0~maxFactor)*/
-    factorsAt(px, py, pz, nx, ny, nz) {
-        this.prep();
+    /**逐通道受光因子;useShadow=true 时点光源做遮挡测试(被挡则该光源贡献记 0),全部点光被挡时环境/方向乘 (1-dark),并记 this._lastBlocked
+     * 阴影是射线遮挡(点光源是"点",被几何挡住即无贡献),不是投影贴图;环境光/方向光的遮挡由 dirShadow 控制
+     */
+    factorsCore(px, py, pz, nx, ny, nz, useShadow, skip) {
         var fr = 0, fg = 0, fb = 0, i;
+        this._lastBlocked = false;
         if (this._amb != null) {
             fr += this._amb[0];
             fg += this._amb[1];
             fb += this._amb[2];
         }
+        var dirBlocked = false;
         if (this._dirN != null) {
-            var nd = nx * this._dirN.x + ny * this._dirN.y + nz * this._dirN.z;
-            if (this.twoSided) { nd = Math.abs(nd); }
-            else if (nd < 0) { nd = 0; }
-            fr += nd * this._dirCol[0];
-            fg += nd * this._dirCol[1];
-            fb += nd * this._dirCol[2];
+            if (useShadow && this.shadow.dirShadow) {
+                dirBlocked = this.rayHit(px, py, pz, this._dirN.x, this._dirN.y, this._dirN.z, 20000, this.shadow.selfSkip, skip);
+            }
+            if (!dirBlocked) {
+                var nd = nx * this._dirN.x + ny * this._dirN.y + nz * this._dirN.z;
+                if (this.twoSided) { nd = Math.abs(nd); }
+                else if (nd < 0) { nd = 0; }
+                fr += nd * this._dirCol[0];
+                fg += nd * this._dirCol[1];
+                fb += nd * this._dirCol[2];
+            }
         }
+        var seen = 0;
         for (i = 0; i < this._pts.length; i++) {
             var lp = this._pts[i];
             var dx = lp.x - px, dy = lp.y - py, dz = lp.z - pz;
             var d2 = dx * dx + dy * dy + dz * dz;
             var d = Math.sqrt(d2);
             if (d <= 0) { continue; }
+            if (useShadow && this.rayHit(px, py, pz, dx / d, dy / d, dz / d, d, this.shadow.selfSkip, skip)) { continue; }
+            seen++;
             var nd2 = (nx * dx + ny * dy + nz * dz) / d;
             if (this.twoSided) { nd2 = Math.abs(nd2); }
             else if (nd2 < 0) { nd2 = 0; }
@@ -169,6 +308,13 @@ lt_code.PseudoThreeD.Light = class {
             fg += nd2 * att * lp.col[1];
             fb += nd2 * att * lp.col[2];
         }
+        if (useShadow && this._pts.length > 0 && seen === 0) {
+            this._lastBlocked = true;
+            var m = 1 - this.shadow.dark;
+            fr *= m;
+            fg *= m;
+            fb *= m;
+        }
         if (fr > this.maxFactor) { fr = this.maxFactor; }
         if (fg > this.maxFactor) { fg = this.maxFactor; }
         if (fb > this.maxFactor) { fb = this.maxFactor; }
@@ -176,6 +322,19 @@ lt_code.PseudoThreeD.Light = class {
         if (fg < 0) { fg = 0; }
         if (fb < 0) { fb = 0; }
         return [fr, fg, fb];
+    }
+
+
+    /**一点在一组光源下的逐通道受光因子 [fr,fg,fb](夹到 0~maxFactor;不做遮挡测试)*/
+    factorsAt(px, py, pz, nx, ny, nz) {
+        this.prep();
+        return this.factorsCore(px, py, pz, nx, ny, nz, false);
+    }
+
+    /**同 factorsAt,但点光源做射线遮挡测试(阴影)*/
+    factorsAtShadow(px, py, pz, nx, ny, nz) {
+        this.prep();
+        return this.factorsCore(px, py, pz, nx, ny, nz, true);
     }
 
     /**基色 x 逐通道因子 -> 引擎可用的 rgb(r,g,b) 字符串(夹到 0~255)*/
@@ -199,29 +358,34 @@ lt_code.PseudoThreeD.Light = class {
         return { nx: nx / len, ny: ny / len, nz: nz / len, px: px, py: py, pz: pz };
     }
 
-    /**给一个对象的所有面着色(robj = Tobject 或独立 Tsurface;结果写回 s.c 供引擎填充)*/
+    /**给一个对象的所有面着色(robj = Tobject 或独立 Tsurface;结果写回 s.c 供引擎填充)
+     * 阴影开关开且有遮挡体时走遮挡测试版因子,顺带统计本帧阴影面数
+     */
     shadeObject(robj) {
         var PTD = lt_code.PseudoThreeD;
         if (!this.enabled) { return 0; }
         this.prep();
+        var useSh = this.shadow.on && this._blockers.length > 0;
         var n = 0, i, g;
         if (robj.type === "Tsurface") {
             g = this.faceGeom(robj, robj);
             if (g == null) { return 0; }
-            robj.c = this.shade(robj.baseColor == null ? robj.c : robj.baseColor, this.factorsAt(g.px, g.py, g.pz, g.nx, g.ny, g.nz));
+            robj.c = this.shade(robj.baseColor == null ? robj.c : robj.baseColor, this.factorsCore(g.px, g.py, g.pz, g.nx, g.ny, g.nz, useSh, robj));
+            if (useSh) { this._stats.faces++; if (this._lastBlocked) { this._stats.blocked++; } }
             return 1;
         }
         var ss = robj.surface == null ? [] : robj.surface;
         for (i = 0; i < ss.length; i++) {
             g = this.faceGeom(robj, ss[i]);
             if (g == null) { continue; }
-            ss[i].c = this.shade(ss[i].baseColor == null ? ss[i].c : ss[i].baseColor, this.factorsAt(g.px, g.py, g.pz, g.nx, g.ny, g.nz));
+            ss[i].c = this.shade(ss[i].baseColor == null ? ss[i].c : ss[i].baseColor, this.factorsCore(g.px, g.py, g.pz, g.nx, g.ny, g.nz, useSh, robj));
+            if (useSh) { this._stats.faces++; if (this._lastBlocked) { this._stats.blocked++; } }
             n++;
         }
         var ls = robj.lines == null ? [] : robj.lines;
         for (i = 0; i < ls.length; i++) {
             var p0 = PTD.applyMap(robj, ls[i].points[0]), p1 = PTD.applyMap(robj, ls[i].points[1]);
-            var f = this.factorsAt((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2, 0, 0, -1);
+            var f = this.factorsCore((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2, 0, 0, -1, useSh, robj);
             ls[i].c = this.shade(ls[i].baseColor == null ? ls[i].c : ls[i].baseColor, f);
             n++;
         }
@@ -232,6 +396,8 @@ lt_code.PseudoThreeD.Light = class {
     applyScene(targets) {
         var PTD = lt_code.PseudoThreeD;
         var list = targets == null ? PTD.sceneTargets() : (targets.transform ? [targets] : targets);
+        this._stats.faces = 0;
+        this._stats.blocked = 0;
         var n = 0;
         for (var i = 0; i < list.length; i++) { n += this.shadeObject(list[i]); }
         return n;
@@ -254,7 +420,7 @@ lt_code.PseudoThreeD.Light = class {
     summary() {
         var on = 0;
         for (var i = 0; i < this.points.length; i++) { if (this.points[i].on) { on++; } }
-        return "光源:" + (this.enabled ? "开" : "关") + " 环境" + (this.ambient.on ? this.ambient.intensity.toFixed(2) : "关") + " 方向" + (this.dir.on ? this.dir.intensity.toFixed(2) : "关") + " 点光" + this.points.length + "(启用" + on + ")";
+        return "光源:" + (this.enabled ? "开" : "关") + " 环境" + (this.ambient.on ? this.ambient.intensity.toFixed(2) : "关") + " 方向" + (this.dir.on ? this.dir.intensity.toFixed(2) : "关") + " 点光" + this.points.length + "(启用" + on + ")" + " 阴影" + (this.shadow.on ? "开" : "关") + " 浓度" + this.shadow.dark;
     }
 
     /**恢复默认(环境白 0.35;方向 (0,-0.4,-1) 0.65;清空点光源)*/
@@ -267,6 +433,13 @@ lt_code.PseudoThreeD.Light = class {
         this.twoSided = true;
         this.maxFactor = 1.6;
         this.enabled = true;
+        this.shadow.on = true;
+        this.shadow.dark = 0.65;
+        this.shadow.dirShadow = true;
+        this.shadow.maxFaces = 2000;
+        this.shadow.selfSkip = 8;
+        this._blockersRaw = null;
+        this._blockers = [];
         this.dirty = true;
     }
 };
