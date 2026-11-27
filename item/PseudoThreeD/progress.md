@@ -68,7 +68,9 @@
 | 2026-11-27-12-20-00 | future/AI_PseudoThreeD | 92acc1215027e867ba5b4aa72f9c4946ab1303d0 | docs(AI): 记录提交信息改中文的 hash 映射,更新 progress 与 todo | 未 push(local only) |
 | 2026-11-27-12-22-30 | future/AI_PseudoThreeD | 0fa0ec11d9ff6a102a42abff62735b2125f53ddd | docs(AI): 记录用户规则(不改写已推送提交、提交信息用中文)与本次结果 | 未 push(local only) |
 | 2026-11-27-13-07-30 | future/AI_PseudoThreeD | 0043bbedab86944b0ed63a2a71a6c45e0af0c1f4 | feat(AI): 用重心网格细分提高 GLB 贴图取色分辨率,三角重心双线性采样 | 未 push(local only) |
-| 2026-11-27-13-08-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): 记录细分优化提交 hash,Loader README 与 README 新章节,重建 tree,3 轮测试 | 未 push(local only) |
+| 2026-11-27-13-08-00 | future/AI_PseudoThreeD | ccfd857a70649424b0999855d1c53043b622c626 | docs(AI): 记录细分优化提交 hash,Loader README 与 README 新章节,重建 tree,3 轮测试 | 未 push(local only) |
+| 2026-11-27-13-11-00 | future/AI_PseudoThreeD | 13fa2e98c8fe131148650c738010d41087bbbb26 | docs(AI): 加入细分1与细分4同姿态的合成对比图并更新 verify 说明 | 未 push(local only) |
+
 
 
 | 2026-11-27-12-08-00 | future/AI_PseudoThreeD | 421beadb72e52ad6be3a6b7b744a0466abfccc45 | feat(AI): support GLB texture color sampling and a model color picker | 未 push(local only) |
