@@ -78,4 +78,13 @@
 - 第 2 轮 `b_round2.js` **35 PASS / 0 FAIL**:页面同款四边形平台 selfSkip8 基线复现(Fox 75/cow 127/beast 110);CSM R128 75/130/118(漏2/1/3);**低预算 CSM 大胜**:beast budget2000 CSM 66(14 ms) vs 射线 6(43 ms);csm 切回 ray 回到 75(可逆)。
 - 第 3 轮浏览器(8843 页面,Fox + 顶上白光):7 项全 PASS —— 射线暗 44 == blocked,CSM R64 57/R128 60/R256 63(均 == blocked),切回射线 44(可逆),画布暗像素 射线 2051 / CSM R128 2809(阴影可见),bias 滑条生效,每帧 21 ms,模型自暗 0。截图 `C:/Users/楼听/Downloads/round3_b_page.png`。
 - 文档:record_4/5/6.md,tests/opinion.md 累积(121 行),README CSM 章节,tree 重建。
-| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | (提交后追加 hash) | feat(AI): light.js 加 CSM 立方体阴影图(6面R×R 最近深度+跨面裁剪+O(1) 查询),页面算法切换控件 | 已本地 commit,未 push |
+| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | 1efa1e78305fa0be4ea065f42e126971a771e4e4 | feat(AI): light.js 加 CSM 立方体阴影图(6面R×R 最近深度+跨面裁剪+O(1) 查询),页面算法切换控件 | 已本地 commit,未 push |
+
+## 2026-11-27-19-06-25 — 阴影三批次批次 C:逐像素阴影遮罩 + PCF(3 轮)
+- 落地:`renderer.js` 新增 `shadowMask`(遮挡三角以灯投到接收面 y=planeY,平面 2D(x,z) 凸轮廓 S-H 裁剪 -> 交角投屏填 rgba(0,0,0,dark/taps);taps 网格抖动灯位 = PCF);页面新增 `#pixShadow` `#pcfTaps` `#maskBudget`,状态行显示遮罩统计。遮罩是叠加层,不改 `s.c`。
+- 第 1 轮 `c_verify.js` 10 PASS / 3 FAIL(3 FAIL 均为检查式子自身错:屏幕/世界坐标混比、stride 期望 500 应为 288、`true === 1` 严格比较)。
+- 第 2 轮 `c_round2.js` **14 PASS / 0 FAIL**:fill 顶点不越出平台轮廓(容差0.5px);budget500 -> stride2 -> 288 三角;**逐点遮罩 == 射线法 144/144(遮罩独有 0,射线独有 0)**;边缘点 9 灯位 6 覆盖(半影);alpha = 0.65/9;fill = 三角 x taps;平台外点不被填;Fox 1 tap 3 ms / 9 taps 13 ms。
+- 第 3 轮浏览器 **12 项全 PASS**:中心 (0,170,0) 30->0(叠加),平台角 255(裁剪),灰阶 74->195->247,白像素 29591->27540->26591,fill 576/5184/9216 = 三角 x taps,预算 500 -> 288,关遮罩回基线(mid 443140 一致),状态行「逐像素遮罩576块 taps1 预算576」,平台面色/blocked 不变,每帧 20~31 ms。
+- 引擎踩坑:远平面点 z>DOF 时 depthScale 负、投屏翻面 -> 必须先在世界的平面(x,z)裁剪再投屏(第 1 轮遮罩全空 0 fill 的根因)。
+- 文档:record_7/8/9.md,tests/opinion.md 累积(131 行),README 逐像素遮罩章节,tree 重建。
+| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | (提交后追加 hash) | feat(AI): renderer.js 加逐像素阴影遮罩(灯→接收面投影 + 凸轮廓裁剪 + taps 抖动 PCF),页面逐像素遮罩控件 | 已本地 commit,未 push |

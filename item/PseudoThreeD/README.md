@@ -103,6 +103,12 @@ E.render();
   - 局限:CSM 无逐面 selfSkip(靠 `csmBias` 抬起阈值),方向光不吃 CSM 图(方向光遮挡仍走 `rayHit`),`csm` 与 `ray` 逐面结果可差 2%~3%。
 
 - **rayHit 数学(2026-11-27-19-06-25 批次 A 修)**:平面法线法求交 + **Gram 重心**判内(自洽于 Q = A + f·E1 + g·E2);叉积分量 `ny = uz*vx - ux*vz`;Cramer 分量式( (A-P)·(D×E2) 等)与求交点不自洽,已弃用;AABB 外扩 0.5 只做粗筛(零厚度遮挡体 slab `t0==t1` 浮点舍入会整块误拒)。逐面暗格与"以灯为投影中心的中心投影轮廓"独立真值逐面严格相等(Fox 75 / cow 127 / beast 110,四边形平台)。
+- **逐像素阴影遮罩 + PCF(2026-11-27-19-06-25 批次 C,`renderer.js` 新增 `shadowMask`)**:
+  - 把遮挡三角以灯为中心投到接收面(世界平面 y=planeY,判据 t>=1 = 顶点落在灯与接收面之间),在**平面 2D(x,z)**里用 Sutherland-Hodgman 裁剪到接收面轮廓(凸),再把交角投屏填 `rgba(0,0,0,dark/taps)`;`taps` 网格抖动灯位 = **PCF 软边**。遮罩是**叠加层**,不改 `s.c`(与逐面着色共存)。
+  - 页面控件:`#pixShadow`(开关)、`#pcfTaps`(1/4/9/16 = 1x1/2x2/3x3/4x4 灯位网格)、`#maskBudget`(遮罩三角预算,跨步抽样);状态行显示 `逐像素遮罩576块 taps1 预算576`。
+  - 硬证据:平台 12x12 网格 144 点逐点比较 —— **遮罩覆盖 == light.js 射线法被挡 144/144(无系统偏差)**;fill 数 = 三角数 x taps(页面 576/5184/9216 对应 taps1/9/16 严格相等);边缘点 9 灯位中 6 个覆盖(半影)。
+  - 画布像素(页面,Fox + 顶上白光):中心 (0,170,0) 关遮罩 30,30,30 -> 开 0,0,0;平台角 (240,170,240) 保持 255(轮廓裁剪不越界);灰阶数 74 -> 195(taps1) -> 247(taps9),白像素 29591 -> 27540 -> 26591(半影外扩);关遮罩完全回基线(可逆)。每帧:遮罩关 21 ms,taps1 20 ms,taps9 24 ms,taps16+b2000 31 ms(比逐面 fill 便宜)。
+  - 坑:远平面点 z>DOF(900)时 `depthScale` 为负、投屏翻面 -> **必须先在世界的平面(x,z)裁剪,再投屏**;只支持凸接收轮廓;多灯需逐灯叠加。
 ## Verification harness(Node,无浏览器)
 
 `harness.js` stubs `lt_code` + fake canvas ctx(record ops),loads 引擎 4 文件时 `vm.runInThisContext`(never executes lt_code.js),runs 3 rounds:

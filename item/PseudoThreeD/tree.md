@@ -1,6 +1,6 @@
 # tree — PseudoThreeD engine
 
-<!-- 重建时间:2026-11-27-21-44-00(新增 tests/2026-11-27-19-06-25_cc:b_verify.js + b_round2.js + record_4..6.md;light.js 加 CSM;页面加 #shadowMode #csmR #csmBias) -->
+<!-- 重建时间:2026-11-27-22-13-00(新增 tests/2026-11-27-19-06-25_cc:c_verify.js + c_round2.js + record_7..9.md;renderer.js 加 shadowMask;页面加 #pixShadow #pcfTaps #maskBudget) -->
 
 ```text
 +-- PseudoThreeD/
@@ -42,7 +42,7 @@
       +-- Fox.glb.data.js (-1 B)
       +-- Loader/
       +-- PseudoThreeD/
-      +-- README.md (21201 B)
+      +-- README.md (22651 B)
       +-- a_round2.js (-1 B)
       +-- a_verify.js (-1 B)
       +-- ai_buckup/
@@ -50,6 +50,8 @@
       +-- b_verify.js (-1 B)
       +-- beast.obj (-1 B)
       +-- beast.obj.data.js (-1 B)
+      +-- c_round2.js (-1 B)
+      +-- c_verify.js (-1 B)
       +-- common.js (-1 B)
       +-- compare_L1_L4.png (-1 B)
       +-- core.js (6905 B)
@@ -88,7 +90,7 @@
       +-- opinion.md (-1 B)
       +-- page_final.png (-1 B)
       +-- page_fox.png (-1 B)
-      +-- progress.md (14698 B)
+      +-- progress.md (16440 B)
       +-- progress.md_2026-11-27-11-59-00.md (-1 B)
       +-- progress.md_2026-11-27-16-31-00.md (-1 B)
       +-- pyramid.obj (-1 B)
@@ -120,8 +122,11 @@
       +-- record_4.md (-1 B)
       +-- record_5.md (-1 B)
       +-- record_6.md (-1 B)
+      +-- record_7.md (-1 B)
+      +-- record_8.md (-1 B)
+      +-- record_9.md (-1 B)
       +-- records/
-      +-- renderer.js (10187 B)
+      +-- renderer.js (15440 B)
       +-- round3_full.png (-1 B)
       +-- round3_page.png (-1 B)
       +-- route_cam.js (-1 B)
@@ -131,7 +136,7 @@
       +-- samples/
       +-- serve8843.js (-1 B)
       +-- tests/
-      +-- todo.md (10408 B)
-      +-- tree.md (6740 B)
+      +-- todo.md (10541 B)
+      +-- tree.md (4545 B)
       +-- verify/
 ```

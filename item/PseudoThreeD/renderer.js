@@ -299,3 +299,107 @@ lt_code.PseudoThreeD.drawLine = function (w, c, x, y, x1, y1) {
     ctx.stroke();
 };
 
+/**逐像素阴影遮罩(2026-11-27-19-06-25 批次 C):把遮挡三角以灯为中心投到接收面(世界平面 y=planeY),
+ * 在接收面的平面 2D(x,z)里裁剪到接收面轮廓(凸多边形 Sutherland-Hodgman),再把交角投屏填 rgba(0,0,0,dark/taps);
+ * taps 抖动灯位 = PCF 软边。必须先在**世界平面**裁剪:远平面点 z>DOF 时 depthScale 为负,投屏会翻面(实测遮罩全空)。
+ * opts:{light:{x,y,z},planeY,dark,taps,budget,jitter,blockers:[Tobject],clipWorld:[[世界顶点],…凸多边形]}
+ * 在 base 绘制之后调用(引擎填充只读 s.c,本函数是叠加的半透明遮罩,不改 s.c)
+ */
+lt_code.PseudoThreeD.shadowMask = function (opts) {
+    var PTD = lt_code.PseudoThreeD;
+    var Lp = opts.light, planeY = opts.planeY, dark = opts.dark == null ? 0.5 : opts.dark;
+    var taps = opts.taps > 0 ? opts.taps : 1, budget = opts.budget > 0 ? opts.budget : 0;
+    var jr = opts.jitter == null ? 4 : opts.jitter;
+    var ctx = PTD.ctx, i, k, m;
+    // 接收面轮廓:世界凸多边形 -> 平面 2D(x,z),带符号面积定内侧
+    var clips = [];
+    var cw = opts.clipWorld == null ? [] : opts.clipWorld;
+    for (i = 0; i < cw.length; i++) {
+        var poly = [];
+        for (k = 0; k < cw[i].length; k++) { poly.push({ x: cw[i][k].x, y: cw[i][k].z }); }
+        if (poly.length >= 3) {
+            var area = 0;
+            for (k = 0; k < poly.length; k++) {
+                var a2 = poly[k], b2 = poly[(k + 1) % poly.length];
+                area += a2.x * b2.y - a2.y * b2.x;
+            }
+            clips.push({ p: poly, sign: area >= 0 ? 1 : -1 });
+        }
+    }
+    if (clips.length === 0) { return { polys: 0, tris: 0, taps: taps }; }
+    // 遮挡三角(世界坐标)按预算跨步取样(与 light.js 的 maxFaces 同一思路)
+    var tris = [], bl = opts.blockers == null ? [] : opts.blockers;
+    for (i = 0; i < bl.length; i++) {
+        var ss = bl[i].surface == null ? [] : bl[i].surface;
+        var n = ss.length, stride = budget > 0 && n > budget ? Math.ceil(n / budget) : 1;
+        for (m = 0; m < n; m += stride) {
+            var pts = ss[m].points;
+            if (pts.length < 3) { continue; }
+            var a3 = PTD.applyMap(bl[i], pts[0]), b3 = PTD.applyMap(bl[i], pts[1]), c3 = PTD.applyMap(bl[i], pts[2]);
+            tris.push(a3.x, a3.y, a3.z, b3.x, b3.y, b3.z, c3.x, c3.y, c3.z);
+        }
+    }
+    var T = tris.length / 9, filled = 0, alpha = dark / taps;
+    ctx.fillStyle = "rgba(0,0,0," + alpha + ")";
+    for (var t = 0; t < taps; t++) {
+        var jx = 0, jz = 0;
+        if (taps > 1) {
+            var side = Math.round(Math.sqrt(taps));
+            jx = (t % side - (side - 1) / 2) * jr;
+            jz = (Math.floor(t / side) - (side - 1) / 2) * jr;
+        }
+        var lx = Lp.x + jx, ly = Lp.y, lz = Lp.z + jz;
+        for (var q = 0; q < T; q++) {
+            var o = q * 9, out = [], ok = true;
+            for (m = 0; m < 3; m++) {
+                var vx = tris[o + m * 3] - lx, vy = tris[o + m * 3 + 1] - ly, vz = tris[o + m * 3 + 2] - lz;
+                var tt = (planeY - ly) / vy;
+                // t >= 1:平面点在遮挡顶点之外 -> 顶点落在灯与接收面之间才可能遮挡
+                if (tt < 1) { ok = false; break; }
+                out.push({ x: lx + vx * tt, y: lz + vz * tt });
+            }
+            if (!ok) { continue; }
+            for (var ci = 0; ci < clips.length; ci++) {
+                var cp = clips[ci].p, sg = clips[ci].sign, p2 = out;
+                for (var e = 0; e < cp.length && p2.length > 0; e++) {
+                    p2 = clipHalf(p2, cp[e], cp[(e + 1) % cp.length], sg);
+                }
+                if (p2.length >= 3) {
+                    // 交角在世界平面内(受面范围内) -> 投屏坐标安全
+                    var sp = [];
+                    for (var z2 = 0; z2 < p2.length; z2++) {
+                        var v2 = PTD.viewOf(new PTD.vector3(p2[z2].x, planeY, p2[z2].y)).toVector2();
+                        if (v2.isInfinity === true) { sp = null; break; }
+                        sp.push(v2);
+                    }
+                    if (sp == null || sp.length < 3) { continue; }
+                    ctx.beginPath();
+                    ctx.moveTo(sp[0].x, sp[0].y);
+                    for (var z3 = 1; z3 < sp.length; z3++) { ctx.lineTo(sp[z3].x, sp[z3].y); }
+                    ctx.closePath();
+                    ctx.fill();
+                    filled++;
+                }
+            }
+        }
+    }
+    return { polys: filled, tris: T, taps: taps, alpha: alpha };
+};
+
+/**凸半平面裁剪:保留 cross(B-A,P-A) 与 sign 同侧的部分(接收面轮廓凸,逐边裁剪 = Sutherland-Hodgman)
+ */
+function clipHalf(poly, A, B, sign) {
+    var out = [], n = poly.length;
+    var ex = B.x - A.x, ey = B.y - A.y;
+    function f(p) { return (ex * (p.y - A.y) - ey * (p.x - A.x)) * sign; }
+    for (var i = 0; i < n; i++) {
+        var cur = poly[i], nxt = poly[(i + 1) % n];
+        var fc = f(cur), fn = f(nxt);
+        if (fc >= 0) { out.push(cur); }
+        if ((fc < 0) !== (fn < 0)) {
+            var t = fc / (fc - fn);
+            out.push({ x: cur.x + (nxt.x - cur.x) * t, y: cur.y + (nxt.y - cur.y) * t });
+        }
+    }
+    return out;
+}

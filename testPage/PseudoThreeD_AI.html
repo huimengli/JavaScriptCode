@@ -92,7 +92,20 @@
         <option value="128">128</option>
         <option value="256">256</option>
     </select>
-    深度偏差 <input type="range" id="csmBias" min="0" max="8" step="0.5" value="1.5" /><span id="csmBiasVal">1.5</span></label>
+    深度偏差 <input type="range" id="csmBias" min="0" max="8" step="0.5" value="1.5" /><span id="csmBiasVal">1.5</span>
+    <input type="checkbox" id="pixShadow" />逐像素遮罩(PCF)
+    PCF采样 <select id="pcfTaps">
+        <option value="1" selected="selected">1(硬边)</option>
+        <option value="4">4</option>
+        <option value="9">9</option>
+        <option value="16">16</option>
+    </select>
+    遮罩预算 <select id="maskBudget">
+        <option value="500">500</option>
+        <option value="1000" selected="selected">1000</option>
+        <option value="2000">2000</option>
+        <option value="4000">4000</option>
+    </select></label>
     <div id="shadowStatus">白色平台:开 网格24x24 y=170 宽500 阴影:开 遮挡体:无</div>
     <div id="lightStatus">光照:经典</div>
     <button id="unloadModel" type="button">卸载模型</button>
@@ -152,6 +165,10 @@ var blockerBudget = 2000;
 var shadowMode = "ray";      // "ray" = 逐三角求交;"csm" = 立方体阴影图(逐点光源 6 面 R x R 最近深度图,O(1) 查询)
 var csmR = 64;               // CSM 每面分辨率
 var csmBias = 1.5;           // 深度偏差:受光点落在遮挡面上时靠它抬起阈值(替代 selfSkip)
+var pixShadow = false;         // 逐像素遮罩:renderer.shadowMask 把遮挡三角从灯投到接收面,裁剪到平台轮廓,taps 抖动 = PCF 软边(叠加半透明,不改 s.c)
+var pcfTaps = 1;              // PCF 采样灯位数(1/4/9/16 = 1x1/2x2/3x3/4x4 网格)
+var maskBudget = 1000;        // 遮罩三角预算(跨步抽样)
+var maskLast = null;          // 上一帧遮罩统计 {polys,tris,taps}
 var shadowProxy = null;      // 遮挡体:未细分原始模型的 Tobject(每帧同步 modelObj 的 transform,不参与渲染)
 var frameCount = 0;
 var L = null;                // light.js 的 PTD.Light(初始化后赋值)
@@ -247,6 +264,16 @@ function render() {
     E.render();
     if (lightMode === "light" && lightMarkers && L != null) {
         L.markers(4);
+    }
+    // 逐像素遮罩:base 绘制之后叠加(引擎填充只读 s.c,遮罩是半透明叠加)
+    maskLast = null;
+    if (pixShadow && lightMode === "light" && L != null && shadowProxy != null && platVisible) {
+        var lp = null;
+        for (var i = 0; i < L.points.length; i++) { if (L.points[i].on) { lp = L.points[i]; break; } }
+        if (lp != null) {
+            var h = platSize / 2;
+            maskLast = E.shadowMask({ light: { x: lp.x, y: lp.y, z: lp.z }, planeY: platY, dark: shadowDark, taps: pcfTaps, budget: maskBudget, jitter: 12, blockers: [shadowProxy], clipWorld: [[{ x: -h, y: platY, z: -h }, { x: h, y: platY, z: -h }, { x: h, y: platY, z: h }, { x: -h, y: platY, z: h }]] });
+        }
     }
     frameCount++;
     frames++;
@@ -835,6 +862,9 @@ function bindLightUI() {
         shadowMode = "ray";
         csmR = 64;
         csmBias = 1.5;
+        pixShadow = false;
+        pcfTaps = 1;
+        maskBudget = 1000;
         UI.shadowOn.checked = true;
         UI.shadowDark.value = "0.65";
         UI.blockerBudget.value = "2000";
@@ -842,6 +872,9 @@ function bindLightUI() {
         UI.csmR.value = "64";
         UI.csmBias.value = "1.5";
         UI.csmBiasVal.textContent = "1.5";
+        UI.pixShadow.checked = false;
+        UI.pcfTaps.value = "1";
+        UI.maskBudget.value = "1000";
         L.setShadow({ on: true, dark: 0.65, dirShadow: true, maxFaces: 2000 });
         renderLightRows();
         setShadowStatus();
@@ -904,7 +937,8 @@ function shadowStatusLine() {
     var st = L == null ? null : L.shadowStats();
     return "白色平台:" + (platVisible ? "开" : "关") + " 网格" + platGrid + "x" + platGrid + " y=" + platY + " 宽" + platSize +
         " 阴影:" + (shadowOn ? "开 浓度" + shadowDark : "关") + " 遮挡体:" + (shadowProxy != null ? lastName + " 面" + shadowProxy.surface.length : "无") +
-        (st == null ? "" : " 算法" + st.mode + (st.mode === "csm" ? " R" + st.csmR + " 偏差" + st.csmBias : "") + " 遮挡三角" + st.tri + " 本帧阴影面" + st.blocked + "/" + st.faces);
+        (st == null ? "" : " 算法" + st.mode + (st.mode === "csm" ? " R" + st.csmR + " 偏差" + st.csmBias : "") + " 遮挡三角" + st.tri + " 本帧阴影面" + st.blocked + "/" + st.faces) +
+        (maskLast == null ? "" : " 逐像素遮罩" + maskLast.polys + "块 taps" + maskLast.taps + " 预算" + maskLast.tris);
 }
 
 function setShadowStatus() {
@@ -925,6 +959,9 @@ function bindPlatformUI() {
     UI.csmR = document.getElementById("csmR");
     UI.csmBias = document.getElementById("csmBias");
     UI.csmBiasVal = document.getElementById("csmBiasVal");
+    UI.pixShadow = document.getElementById("pixShadow");
+    UI.pcfTaps = document.getElementById("pcfTaps");
+    UI.maskBudget = document.getElementById("maskBudget");
     UI.platOn.addEventListener("change", function () { setPlatVisible(UI.platOn.checked === true); setShadowStatus(); render(); });
     UI.platGrid.addEventListener("change", function () { platGrid = parseInt(UI.platGrid.value, 10) || 8; buildPlatform(); setShadowStatus(); render(); });
     UI.platSize.addEventListener("input", function () { platSize = parseFloat(UI.platSize.value) || 500; buildPlatform(); setShadowStatus(); render(); });
@@ -936,6 +973,9 @@ function bindPlatformUI() {
     UI.shadowMode.addEventListener("change", function () { shadowMode = UI.shadowMode.value === "csm" ? "csm" : "ray"; if (L != null) { L.setShadow({ mode: shadowMode }); } setShadowStatus(); render(); });
     UI.csmR.addEventListener("change", function () { csmR = parseInt(UI.csmR.value, 10) || 64; if (L != null) { L.setShadow({ csmR: csmR }); } setShadowStatus(); render(); });
     UI.csmBias.addEventListener("input", function () { csmBias = parseFloat(UI.csmBias.value); UI.csmBiasVal.textContent = csmBias; if (L != null) { L.setShadow({ csmBias: csmBias }); } render(); });
+    UI.pixShadow.addEventListener("change", function () { pixShadow = UI.pixShadow.checked === true; setShadowStatus(); render(); });
+    UI.pcfTaps.addEventListener("change", function () { pcfTaps = parseInt(UI.pcfTaps.value, 10) || 1; render(); });
+    UI.maskBudget.addEventListener("change", function () { maskBudget = parseInt(UI.maskBudget.value, 10) || 0; render(); });
     setShadowStatus();
 }
 
