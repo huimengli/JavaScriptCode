@@ -201,6 +201,32 @@ if (!lt_code.PseudoThreeD.Loader) {
         return matTRS(node.translation, node.rotation, node.scale);
     }
 
+    /**材质基础色贴图 -> 纹理序号(GLB内嵌贴图走bufferView;外部uri本阶段不解析)*/
+    function textureIndexOf(json, material, out) {
+        if (material == null) { return -1; }
+        var pmr = material.pbrMetallicRoughness;
+        if (pmr == null || pmr.baseColorTexture == null) { return -1; }
+        //TextureInfo 的字段是 index(指向 json.textures);个别导出器写 texture,兼容两者
+        var texId = pmr.baseColorTexture.index == null ? pmr.baseColorTexture.texture : pmr.baseColorTexture.index;
+        if (texId == null) { return -1; }
+        var tex = json.textures == null ? null : json.textures[texId];
+        if (tex == null || tex.source == null) { return -1; }
+        var img = json.images == null ? null : json.images[tex.source];
+        if (img == null) { return -1; }
+        var key = "img" + tex.source;
+        if (out.texMap[key] != null) { return out.texMap[key]; }
+        var bytes = null;
+        if (img.bufferView != null && json.bufferViews != null && json.bufferViews[img.bufferView] != null && out.bin != null) {
+            var view = json.bufferViews[img.bufferView];
+            var start = view.byteOffset == null ? 0 : view.byteOffset;
+            bytes = out.bin.slice(start, start + view.byteLength);
+        }
+        if (bytes == null) { return -1; }
+        out.textures.push({ name: img.name == null ? "tex" + tex.source : img.name, mime: img.mimeType == null ? "image/png" : img.mimeType, bytes: bytes });
+        out.texMap[key] = out.textures.length - 1;
+        return out.textures.length - 1;
+    }
+
     /**收集一个mesh的几何(位置已按world矩阵烘焙)*/
     function appendMesh(json, dv, world, meshIndex, out) {
         var mesh = json.meshes[meshIndex];
@@ -219,13 +245,17 @@ if (!lt_code.PseudoThreeD.Loader) {
             }
             var pos = readAccessor(json, dv, prim.attributes.POSITION);
             var idx = prim.indices == null ? null : readAccessor(json, dv, prim.indices);
+            var uvAcc = prim.attributes.TEXCOORD_0 == null ? null : readAccessor(json, dv, prim.attributes.TEXCOORD_0);
             var material = prim.material == null ? null : (json.materials == null ? null : json.materials[prim.material]);
             var color = material == null ? null : factorToHex(material.pbrMetallicRoughness == null ? null : material.pbrMetallicRoughness.baseColorFactor);
+            var texIdx = textureIndexOf(json, material, out);
             var base = out.points.length;
             var vertCount = Math.floor(pos.length / 3);
             for (i = 0; i < vertCount; i++) {
                 var local = { x: pos[i * 3], y: pos[i * 3 + 1], z: pos[i * 3 + 2] };
                 out.points.push(matPoint(world, local.x, local.y, local.z));
+                //uv 与 points 平行(每顶点一组),TEXCOORD_0 缺失时记 null
+                out.uvs.push(uvAcc == null ? null : { x: uvAcc[i * 2], y: uvAcc[i * 2 + 1] });
             }
             var count = idx == null ? vertCount : idx.length;
             var strip = prim.mode === 4;
@@ -244,6 +274,7 @@ if (!lt_code.PseudoThreeD.Loader) {
                 }
                 out.faces.push([a, b, c]);
                 out.faceColors.push(color);
+                out.faceTex.push(texIdx);
             }
         }
     }
@@ -317,7 +348,8 @@ if (!lt_code.PseudoThreeD.Loader) {
             throw new Error("Loader.parseGlb:缺少JSON chunk");
         }
         var dv = bin != null && bin.length > 0 ? new DataView(bin.buffer, bin.byteOffset, bin.length) : null;
-        var out = { name: opts.name == null ? null : opts.name, points: [], faces: [], faceColors: [] };
+        var out = { name: opts.name == null ? null : opts.name, points: [], faces: [], faceColors: [],
+    uvs: [], faceTex: [], textures: [], texMap: {}, bin: bin };
         var roots = null;
         if (json.scenes != null) {
             var scene = json.scene == null ? json.scenes[0] : json.scenes[json.scene];
@@ -361,7 +393,10 @@ if (!lt_code.PseudoThreeD.Loader) {
             points: out.points,
             faces: out.faces,
             faceColors: out.faceColors,
-            stats: { vertices: out.points.length, faces: out.faces.length, triangles: out.faces.length }
+            uvs: out.uvs,
+            faceTex: out.faceTex,
+            textures: out.textures,
+            stats: { vertices: out.points.length, faces: out.faces.length, triangles: out.faces.length, textures: out.textures.length }
         };
     };
 
@@ -381,6 +416,7 @@ if (!lt_code.PseudoThreeD.Loader) {
         var tobj = new PTD.Tobject(0, 0, 0, 0, 0, 0);
         tobj.modelName = model.name;
         tobj.model = model;
+        tobj.faceIndex = []; //surface序号 -> model.faces序号(maxTriangles/非法面跳过时对齐用)
         var i;
         var pts = [];
         var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -423,6 +459,7 @@ if (!lt_code.PseudoThreeD.Loader) {
             }
             var color = override != null ? override : (model.faceColors[i] != null ? model.faceColors[i] : PTD.DEFAULT.COLOR.SURFACE);
             tobj.surface.push(new PTD.Tsurface(tobj.UUID, color, vecs[f[0]], vecs[f[1]], vecs[f[2]]));
+            tobj.faceIndex.push(i);
             drawn++;
         }
         tobj.triangles = drawn;
