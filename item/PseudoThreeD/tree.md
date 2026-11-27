@@ -1,6 +1,6 @@
 # tree — PseudoThreeD engine
 
-<!-- 重建时间:2026-11-27-22-13-00(新增 tests/2026-11-27-19-06-25_cc:c_verify.js + c_round2.js + record_7..9.md;renderer.js 加 shadowMask;页面加 #pixShadow #pcfTaps #maskBudget) -->
+<!-- 重建时间:2026-11-27-22-56-00(新增 design.md v1.0 网页 DOM 3D 化、records/2026-11-27-22-38-06.md、need_user.md Q2..Q4;未开工,仅文档) -->
 
 ```text
 +-- PseudoThreeD/
@@ -38,6 +38,7 @@
       +-- 2026-11-27-17-53-16_cc/
       +-- 2026-11-27-19-06-25.md (-1 B)
       +-- 2026-11-27-19-06-25_cc/
+      +-- 2026-11-27-22-38-06.md (-1 B)
       +-- Fox.glb (-1 B)
       +-- Fox.glb.data.js (-1 B)
       +-- Loader/
@@ -61,6 +62,7 @@
       +-- cube.glb.data.js (-1 B)
       +-- cube.obj (-1 B)
       +-- cube.obj.data.js (-1 B)
+      +-- design.md (12192 B)
       +-- fox_L1_pose.png (-1 B)
       +-- fox_L4_pose.png (-1 B)
       +-- fox_close_light_left.png (-1 B)
@@ -84,13 +86,13 @@
       +-- make_preset_data.js (-1 B)
       +-- math.js (17509 B)
       +-- models/
-      +-- need_user.md (1272 B)
+      +-- need_user.md (2547 B)
       +-- objLoader.js (-1 B)
       +-- objects.js (14039 B)
       +-- opinion.md (-1 B)
       +-- page_final.png (-1 B)
       +-- page_fox.png (-1 B)
-      +-- progress.md (16440 B)
+      +-- progress.md (16458 B)
       +-- progress.md_2026-11-27-11-59-00.md (-1 B)
       +-- progress.md_2026-11-27-16-31-00.md (-1 B)
       +-- pyramid.obj (-1 B)
@@ -134,9 +136,8 @@
       +-- route_ray.js (-1 B)
       +-- run_all.js (-1 B)
       +-- samples/
-      +-- serve8843.js (-1 B)
       +-- tests/
-      +-- todo.md (10541 B)
-      +-- tree.md (4545 B)
+      +-- todo.md (10777 B)
+      +-- tree.md (4705 B)
       +-- verify/
 ```

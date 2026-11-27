@@ -75,3 +75,4 @@
     - [x] 批次 B:light.js shadow.mode ray|csm(6 面 R×R 最近深度图 + Sutherland-Hodgman 跨面裁剪 + csmR/bias,O(1) 查询)+ 页面 #shadowMode #csmR #csmBias,3 轮全 PASS(39/35/7),中文 commit(hash 见 progress.md)
     - [x] 批次 C:renderer.js shadowMask 逐像素阴影遮罩(灯→接收面投影 + 平面凸轮廓 S-H 裁剪 + taps 网格抖动 PCF)+ 页面 #pixShadow #pcfTaps #maskBudget,3 轮(10+3 检查错 / 14 PASS / 12 项全 PASS,逐点 144/144 == 射线法),中文 commit(hash 见 progress.md)
     - [ ] 重标 tests/2026-11-27-17-53-16_cc 真值基准(射线法带偏),tests/opinion.md 累积 + tree 重建 + progress.md 记录 hash
+- [ ] 2026-11-27-22-38-06 网页 DOM 3D 化(Dom3D):design.md v1.0 先行;S0 可行性快照(不改引擎)→ S1 静态渲染 → S2 拾取交互 → S3 增量 → S4 CSS 语义 → S5 逐像素文字(→ records/2026-11-27-22-38-06.md)

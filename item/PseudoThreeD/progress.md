@@ -87,4 +87,13 @@
 - 第 3 轮浏览器 **12 项全 PASS**:中心 (0,170,0) 30->0(叠加),平台角 255(裁剪),灰阶 74->195->247,白像素 29591->27540->26591,fill 576/5184/9216 = 三角 x taps,预算 500 -> 288,关遮罩回基线(mid 443140 一致),状态行「逐像素遮罩576块 taps1 预算576」,平台面色/blocked 不变,每帧 20~31 ms。
 - 引擎踩坑:远平面点 z>DOF 时 depthScale 负、投屏翻面 -> 必须先在世界的平面(x,z)裁剪再投屏(第 1 轮遮罩全空 0 fill 的根因)。
 - 文档:record_7/8/9.md,tests/opinion.md 累积(131 行),README 逐像素遮罩章节,tree 重建。
-| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | (提交后追加 hash) | feat(AI): renderer.js 加逐像素阴影遮罩(灯→接收面投影 + 凸轮廓裁剪 + taps 抖动 PCF),页面逐像素遮罩控件 | 已本地 commit,未 push |
+| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | 55eeb14b942bbcf3ee8ea3ab197d745ec7d85903 | feat(AI): renderer.js 加逐像素阴影遮罩(灯→接收面投影 + 凸轮廓裁剪 + taps 抖动 PCF),页面逐像素遮罩控件 | 已本地 commit,未 push |
+
+## 2026-11-27-22-38-06 — 网页 DOM 3D 化(Dom3D)设计先行(未开工)
+- 需求:把网页 DOM 节点(`div`/`p` 等)渲染成 3D 节点(每节点一个 4 点 Tsurface = 2 三角),按层级给深度,painter 逐面填充 + 屏幕空间文字标签 + 拾取 + 增量更新;用户要求先做 design。
+- 落盘:`records/2026-11-27-22-38-06.md`、todo 第 78 行、**design.md v1.0(134 行,首次创建)**、`need_user.md` Q2(目标形态)/Q3(文字方案)/Q4(页面来源)status: wait(不阻塞 S0/S1)。
+- 设计要点:面数天然在预算内(1 节点 2 三角,500 节点 1000 面 = 60 fps 实测区);引擎 y 向下与 DOM y 向下天然对齐;拾取不需 BVH(quad 凸,点在凸多边形内 O(1),复用批次 C 的 `insideConvex` + 0.5px 容差);深度三档 S 层叠/T 树/F 版面(用批次 B/C 阴影表达层级);文字三方案 A 屏幕标签(v1)/B 逐像素(S5)/C 字符块;里程碑 S0..S5 各 3 轮验证。
+- 改动量(§13 估算,给用户评估):新增约 700 行(dom3d.js ~550 + 新页 ~120),`renderer.js` 最多 +150 行(`fillTextAt` 25 + 逐像素通路 120),`core.js`/`math.js`/`objects.js`/`lt_code.js` **0 行**;S0→S2(可交互立体快照 + 拾取)约 400 行是最小闭环。
+- 已知风险如实写入:painter 翻序(无 z-buffer,标签永不被遮挡 → 写实做不到)、换行成本、`<img>` 跨域不可读、>2000 节点观感退化为大色块、`file://` 禁 fetch(只渲染当前页或注入 HTML)、不可复制文本。
+- 状态:**未开工**(用户明确「只写 design 和 todo,先看看改动量」)。
+| 2026-11-27-22-38-06 | future/AI_PseudoThreeD | (提交后追加 hash) | docs(AI): design.md v1.0 网页 DOM 3D 化(节点→quad + 深度三档 + 文字三方案 + 拾取),need_user Q2..Q4 | 已本地 commit,未 push |
