@@ -70,4 +70,12 @@
 - 第 2 轮 `a_round2.js`(页面同款四边形平台 selfSkip 8):Fox 75、cow 127、beast 110 与投影真值逐面一致(漏 0 多 0);budget2000 75/67/6(8/28/44 ms);既有套件 run_all 1 all 复跑一致,其射线基线现无偏。
 - 第 3 轮浏览器(光源模式 + 顶上白光 (0,-300,0)):平台暗格 36 == stats.blocked 36,只有 rgb(255,255,255)/rgb(53,53,53) 两色;`#shadowOn` 关→0 开→36;canvas 暗区 1629 px;`L.rayHit(0,170,0,0,-1,0,470,0,platObj)` = true;dirShadow 使模型自暗 465 面(预期)。
 - 文档:record_1..3.md + 批次 opinion.md + tests/opinion.md 累积(111 行)+ README rayHit 数学段;tree 重建(159 文件)。
-| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | (提交后追加 hash) | fix(AI): 重写 light.js rayHit 求交数学(平面法线+Gram 重心),射线阴影与投影真值逐面一致 | 已本地 commit,未 push |
+| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | fd480df57e98533210c21e4df9be0114fcb0c2eb | fix(AI): 重写 light.js rayHit 求交数学(平面法线+Gram 重心),射线阴影与投影真值逐面一致 | 已本地 commit,未 push |
+
+## 2026-11-27-19-06-25 — 阴影三批次批次 B:CSM 立方体阴影图(3 轮全 PASS)
+- 落地:`light.js` 加 `shadow.mode = "ray"|"csm"` + `csmR`/`csmBias`;逐点光源 6 面 R×R 最近深度图(gnomonic 投影 u=sc/major + Sutherland-Hodgman 跨面裁剪 + 扫描线光栅化),查询取主轴面像素,O(1);页面新增 `#shadowMode` `#csmR` `#csmBias`,状态行显示算法/分辨率/偏差,`render()` 每帧写入参数。
+- 第 1 轮 `tests/2026-11-27-19-06-25_cc/b_verify.js` **39 PASS / 0 FAIL**:三角平台 grid24 逐面对比投影真值 —— Fox R32 141(漏33多24)/R64 151(8/9)/R128 151(3/4)/R256 148(3/1),cow 257→262/264/259/256,beast 222→226/242/240/239;方块零厚度 100=100;自投影 bias 1.5 暗13 → bias 8 暗0;耗时比 Fox 2.6x,cow 8~13x,beast 7~15x。
+- 第 2 轮 `b_round2.js` **35 PASS / 0 FAIL**:页面同款四边形平台 selfSkip8 基线复现(Fox 75/cow 127/beast 110);CSM R128 75/130/118(漏2/1/3);**低预算 CSM 大胜**:beast budget2000 CSM 66(14 ms) vs 射线 6(43 ms);csm 切回 ray 回到 75(可逆)。
+- 第 3 轮浏览器(8843 页面,Fox + 顶上白光):7 项全 PASS —— 射线暗 44 == blocked,CSM R64 57/R128 60/R256 63(均 == blocked),切回射线 44(可逆),画布暗像素 射线 2051 / CSM R128 2809(阴影可见),bias 滑条生效,每帧 21 ms,模型自暗 0。截图 `C:/Users/楼听/Downloads/round3_b_page.png`。
+- 文档:record_4/5/6.md,tests/opinion.md 累积(121 行),README CSM 章节,tree 重建。
+| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | (提交后追加 hash) | feat(AI): light.js 加 CSM 立方体阴影图(6面R×R 最近深度+跨面裁剪+O(1) 查询),页面算法切换控件 | 已本地 commit,未 push |

@@ -1,0 +1,13 @@
+# 批次 B 第 3 轮(浏览器页面实测 CSM:控件 + 状态行 + 画布像素)
+- 时间:2026-11-27-21-37-00(DeepSeek Harness 共享浏览器,http://127.0.0.1:8843/testPage/PseudoThreeD_AI.html,服务 job pwsh-52)
+- 场景:lightMode=light,rotMode=off,加载 Fox.glb(1728 顶点 576 三角 scale=1.7);关掉页面自带点光与方向光,加顶上白光 (0,-300,0) 强度 1.5 半径 900;平台 24x24 y=170 宽 500(576 面);新控件 #shadowMode #csmR #csmBias
+- 期望:CSM 暗格数与 shadowStats().blocked 严格相等;状态行显示算法/分辨率/偏差;切回射线法回到基线;画布暗像素大于 0(阴影可见);滑条 input 事件能改 bias;每帧 render 耗时可接受
+- 实际:
+  - 射线法:平台暗格 44(只出现 rgb(255,255,255) 与 rgb(31,31,31) 两色),blocked 44
+  - CSM:R64 暗 57(21 ms),R128 暗 60(19 ms),R256 暗 63(23 ms),全部等于 stats.blocked;状态行「算法csm R128 偏差1.5」;stats.mode 随控件切换
+  - 切回射线法暗 44(回到基线)
+  - bias 滑条(0/1.5/4/8)stats 反映正确;R128 下暗格 60 不变(这些面远离深度边界,符合预期)
+  - 画布像素统计(800x600):射线暗 2051 px,CSM R128 暗 2809 px,CSM R32 暗 2245 px(阴影可见,CSM 多 758 px 属边缘量化)
+  - 模型自暗面 0(selfOf 跳过自身代理,CSM 靠 bias)
+- 结果:7 项全 PASS(暗格==blocked、状态行、模式可逆、画布暗像素、bias 生效、每帧 21 ms、自暗 0)
+- 备注:状态行每 10 帧刷新,手动调 render() 时显示的历史值会滞后(数字以 shadowStats() 为准);rAF 在隐藏页被节流,本轮全部手动 render()。截图 round3_b_page.png(1200x692,在 Downloads)。

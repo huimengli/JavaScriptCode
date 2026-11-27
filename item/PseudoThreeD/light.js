@@ -22,7 +22,7 @@ lt_code.PseudoThreeD.Light = class {
         this.dirty = true;
         this.nextId = 1;
         /**阴影:{on 开关;dark 阴影浓度(全部点光被挡时环境/方向乘 1-dark);dirShadow 方向光也做遮挡测试;maxFaces 遮挡三角预算(跨步抽样)}*/
-        this.shadow = { on: true, dark: 0.65, dirShadow: true, maxFaces: 2000, selfSkip: 8 };
+        this.shadow = { on: true, dark: 0.65, dirShadow: true, maxFaces: 2000, selfSkip: 8, mode: "ray", csmR: 64, csmBias: 1.5 };
         /**遮挡体:来源对象(每帧 setBlockers 传入)与世界三角+包围盒缓存*/
         this._blockersRaw = null;
         this._blockers = [];
@@ -89,6 +89,9 @@ lt_code.PseudoThreeD.Light = class {
         this._pts = out;
         if (this._blockersRaw != null && this._blockersRaw.length > 0) { this.prepBlockers(); }
         else { this._blockers = []; }
+        // 立方体阴影图(CSM):每个点光源一张 6 面 R x R 最近深度图,查询 O(1);只在 mode=csm 时构建
+        if (this.shadow.mode === "csm" && this._blockers.length > 0) { this.prepCsm(); }
+        else { this._csm = null; }
         this.dirty = false;
     }
 
@@ -99,6 +102,9 @@ lt_code.PseudoThreeD.Light = class {
         if (opts.dirShadow != null) { this.shadow.dirShadow = opts.dirShadow; }
         if (opts.maxFaces != null) { this.shadow.maxFaces = opts.maxFaces; }
         if (opts.selfSkip != null) { this.shadow.selfSkip = opts.selfSkip; }
+        if (opts.mode != null) { this.shadow.mode = opts.mode === "csm" ? "csm" : "ray"; }
+        if (opts.csmR != null) { this.shadow.csmR = opts.csmR > 0 ? opts.csmR : 64; }
+        if (opts.csmBias != null) { this.shadow.csmBias = opts.csmBias; }
         this.dirty = true;
         return this.shadow;
     }
@@ -151,6 +157,136 @@ lt_code.PseudoThreeD.Light = class {
         }
         this._blockers = out;
         this._stats.tri = triTotal;
+    }
+
+    /**CSM(立方体阴影图):以灯为原点把遮挡三角投到 6 面(gnomonic 投影 u=sc/major),
+     * 跨面三角形用 Sutherland-Hodgman 裁剪到该面的 u,v 范围,再扫描线光栅化成最近深度;
+     * 查询:受光点方向取主轴面 -> 像素 -> 存的最近深度 < 距离 - bias 即被挡(O(1))
+     */
+    faceUV(f, x, y, z) {
+        var major, sc, tc;
+        if (f === 0) { major = x; sc = -z; tc = -y; }
+        else if (f === 1) { major = -x; sc = z; tc = -y; }
+        else if (f === 2) { major = y; sc = x; tc = z; }
+        else if (f === 3) { major = -y; sc = x; tc = -z; }
+        else if (f === 4) { major = z; sc = x; tc = -y; }
+        else { major = -z; sc = -x; tc = -y; }
+        if (major <= 0) { return null; }
+        return { u: sc / major, v: tc / major, d: major };
+    }
+
+    /**把三角形的 3 个相对灯向量投到面 f;全部在灯背后返回 null;跨面裁剪到 u,v 属于 [-1,1] */
+    projectFace(f, ax, ay, az, bx, by, bz, cx, cy, cz) {
+        var p = [];
+        for (var k = 0; k < 3; k++) {
+            var x = k === 0 ? ax : (k === 1 ? bx : cx), y = k === 0 ? ay : (k === 1 ? by : cy), z = k === 0 ? az : (k === 2 ? cz : 0);
+            var uv = this.faceUV(f, x, y, z);
+            if (uv == null) { return null; }
+            p.push({ u: uv.u, v: uv.v, d: uv.d });
+        }
+        // 不能按"顶点落在面内"早退:大遮挡体的投影顶点全在面外也能盖住面中心(方块实测因此漏 100 面)
+        // clipPoly 保留 a*u + b*v >= c 的半平面:u >= -1 / u <= 1 / v >= -1 / v <= 1
+        p = this.clipPoly(p, 1, 0, -1);
+        p = this.clipPoly(p, -1, 0, -1);
+        p = this.clipPoly(p, 0, 1, -1);
+        p = this.clipPoly(p, 0, -1, -1);
+        return p.length >= 3 ? p : null;
+    }
+
+    /**Sutherland-Hodgman:保留 n.x >= c 的半平面(n=(a,b),c 为阈值)*/
+    clipPoly(poly, a, b, c) {
+        var out = [], n = poly.length;
+        for (var i = 0; i < n; i++) {
+            var cur = poly[i], nxt = poly[(i + 1) % n];
+            var fc = a * cur.u + b * cur.v - c, fn = a * nxt.u + b * nxt.v - c;
+            if (fc >= 0) { out.push(cur); }
+            if ((fc < 0) !== (fn < 0)) {
+                var t = fc / (fc - fn);
+                out.push({ u: cur.u + (nxt.u - cur.u) * t, v: cur.v + (nxt.v - cur.v) * t, d: cur.d + (nxt.d - cur.d) * t });
+            }
+        }
+        return out;
+    }
+
+    /**扫描线填充(像素中心),每个像素存最近深度*/
+    rasterFace(map, R, poly) {
+        var n = poly.length, i, j;
+        var miny = 1e9, maxy = -1e9;
+        for (i = 0; i < n; i++) {
+            var py = (poly[i].v * 0.5 + 0.5) * R;
+            if (py < miny) { miny = py; }
+            if (py > maxy) { maxy = py; }
+        }
+        var y0 = Math.max(0, Math.floor(miny)), y1 = Math.min(R - 1, Math.ceil(maxy));
+        for (var y = y0; y <= y1; y++) {
+            var yc = y + 0.5;
+            var xs = [];
+            for (i = 0; i < n; i++) {
+                j = (i + 1) % n;
+                var ya = (poly[i].v * 0.5 + 0.5) * R, yb = (poly[j].v * 0.5 + 0.5) * R;
+                if (ya === yb) { continue; }
+                if ((yc >= ya && yc < yb) || (yc >= yb && yc < ya)) {
+                    var t = (yc - ya) / (yb - ya);
+                    var xa = (poly[i].u * 0.5 + 0.5) * R, xb = (poly[j].u * 0.5 + 0.5) * R;
+                    xs.push({ x: xa + (xb - xa) * t, d: poly[i].d + (poly[j].d - poly[i].d) * t });
+                }
+            }
+            xs.sort(function (m, k) { return m.x - k.x; });
+            for (var k2 = 0; k2 + 1 < xs.length; k2 += 2) {
+                var xa2 = Math.max(0, Math.ceil(xs[k2].x - 0.5)), xb2 = Math.min(R - 1, Math.floor(xs[k2 + 1].x - 0.5));
+                for (var x2 = xa2; x2 <= xb2; x2++) {
+                    var idx = y * R + x2;
+                    if (xs[k2].d < map[idx]) { map[idx] = xs[k2].d; }
+                }
+            }
+        }
+    }
+
+    /**每盏灯 x 每个遮挡体一张 6 面深度图(受光对象自己的代理在查询时按 skip 跳过)*/
+    prepCsm() {
+        var R = this.shadow.csmR > 0 ? this.shadow.csmR : 64;
+        var B = this._blockers, P = this._pts, out = [];
+        for (var li = 0; li < P.length; li++) {
+            var lp = P[li], per = [];
+            for (var bi = 0; bi < B.length; bi++) {
+                var faces = [];
+                for (var f = 0; f < 6; f++) { faces.push(new Float32Array(R * R)); for (var q = 0; q < R * R; q++) { faces[f][q] = 1e18; } }
+                var tris = B[bi].tris;
+                for (var t = 0; t < tris.length; t += 9) {
+                    var ax = tris[t] - lp.x, ay = tris[t + 1] - lp.y, az = tris[t + 2] - lp.z;
+                    var bx = tris[t + 3] - lp.x, by = tris[t + 4] - lp.y, bz = tris[t + 5] - lp.z;
+                    var cx = tris[t + 6] - lp.x, cy = tris[t + 7] - lp.y, cz = tris[t + 8] - lp.z;
+                    for (var f2 = 0; f2 < 6; f2++) {
+                        var poly = this.projectFace(f2, ax, ay, az, bx, by, bz, cx, cy, cz);
+                        if (poly != null) { this.rasterFace(faces[f2], R, poly); }
+                    }
+                }
+                per.push(faces);
+            }
+            out.push(per);
+        }
+        this._csm = out;
+        this._csmR = R;
+    }
+
+    /**CSM 查询:受光点 -> 灯方向取主轴面 -> 像素最近深度 < 距离 - bias 即被挡*/
+    csmHitFor(lp, px, py, pz, skip) {
+        var R = this.shadow.csmR > 0 ? this.shadow.csmR : 64;
+        var dx = px - lp.x, dy = py - lp.y, dz = pz - lp.z;
+        var ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        var f = (ax >= ay && ax >= az) ? (dx >= 0 ? 0 : 1) : (ay >= az ? (dy >= 0 ? 2 : 3) : (dz >= 0 ? 4 : 5));
+        var uv = this.faceUV(f, dx, dy, dz);
+        if (uv == null) { return false; }
+        var gx = Math.floor((uv.u * 0.5 + 0.5) * R), gy = Math.floor((uv.v * 0.5 + 0.5) * R);
+        if (gx < 0 || gx >= R || gy < 0 || gy >= R) { return false; }
+        var per = this._csm;
+        for (var i = 0; i < this._pts.length; i++) { if (this._pts[i] === lp) { per = per[i]; break; } }
+        for (var bi = 0; bi < this._blockers.length; bi++) {
+            var b = this._blockers[bi];
+            if (skip != null && (b.src === skip || b.self === skip)) { continue; }
+            if (per[bi][f][gy * R + gx] < uv.d - this.shadow.csmBias) { return true; }
+        }
+        return false;
     }
 
     /**射线 P + t*D(D 为单位向量,t 是世界单位)是否撞到遮挡三角:tmin < t < tmax
@@ -212,7 +348,7 @@ lt_code.PseudoThreeD.Light = class {
 
     /**阴影统计(状态行用):本帧着色面/阴影面/遮挡三角/开关*/
     shadowStats() {
-        return { faces: this._stats.faces, blocked: this._stats.blocked, tri: this._stats.tri, on: this.shadow.on && this._blockers.length > 0, dark: this.shadow.dark };
+        return { faces: this._stats.faces, blocked: this._stats.blocked, tri: this._stats.tri, on: this.shadow.on && this._blockers.length > 0, dark: this.shadow.dark, mode: this.shadow.mode, csmR: this.shadow.csmR, csmBias: this.shadow.csmBias };
     }
 
 
@@ -306,7 +442,13 @@ lt_code.PseudoThreeD.Light = class {
             var d2 = dx * dx + dy * dy + dz * dz;
             var d = Math.sqrt(d2);
             if (d <= 0) { continue; }
-            if (useShadow && this.rayHit(px, py, pz, dx / d, dy / d, dz / d, d, this.shadow.selfSkip, skip)) { continue; }
+            // mode=csm 用立方体阴影图 O(1) 查询(方向光仍走 rayHit:CSM 图是逐点光源建的);mode=ray 走逐三角求交
+            if (useShadow) {
+                if (this.shadow.mode === "csm") {
+                    if (this.csmHitFor(lp, px, py, pz, skip)) { continue; }
+                }
+                else if (this.rayHit(px, py, pz, dx / d, dy / d, dz / d, d, this.shadow.selfSkip, skip)) { continue; }
+            }
             seen++;
             var nd2 = (nx * dx + ny * dy + nz * dz) / d;
             if (this.twoSided) { nd2 = Math.abs(nd2); }
