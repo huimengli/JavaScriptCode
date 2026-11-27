@@ -55,6 +55,19 @@
         <option value="4">4(每面16块)</option>
     </select></label>
     <label>模型颜色 <input type="color" id="modelColor" value="#999999" /> <input type="checkbox" id="modelColorOn" /> 覆盖无材质色的面</label>
+    <label>光照模式 <select id="lightMode">
+        <option value="classic" selected="selected">经典(全局光照色逐面乘)</option>
+        <option value="light">光源(light.js:环境光+方向光+点光源)</option>
+    </select></label>
+    <label>环境光 <input type="checkbox" id="ambOn" checked="checked" /> 颜色 <input type="color" id="ambColor" value="#ffffff" /> 强度 <input type="range" id="ambInt" min="0" max="1" step="0.05" value="0.35" /></label>
+    <label>方向光 <input type="checkbox" id="dirOn" checked="checked" /> 方向(指向受光面)
+        x <input type="number" id="dirX" value="0" step="0.1" min="-1" max="1" style="width:52px" />
+        y <input type="number" id="dirY" value="-0.4" step="0.1" min="-1" max="1" style="width:52px" />
+        z <input type="number" id="dirZ" value="-1" step="0.1" min="-1" max="1" style="width:52px" />
+        颜色 <input type="color" id="dirColor" value="#ffffff" /> 强度 <input type="range" id="dirInt" min="0" max="1.5" step="0.05" value="0.65" /></label>
+    <label>点光源 <button id="addLight" type="button">添加点光源</button> <button id="clearLights" type="button">清空点光源</button> <input type="checkbox" id="lightMarkers" checked="checked" /> 画光源位置 <input type="checkbox" id="twoSided" checked="checked" /> 双面受光 <button id="resetLight" type="button">恢复默认光照</button></label>
+    <div id="lightList"></div>
+    <div id="lightStatus">光照:经典</div>
     <button id="unloadModel" type="button">卸载模型</button>
     <div id="fpsVal"></div>
     <div id="modelStatus">模型:无</div>
@@ -65,6 +78,7 @@
 <script src="../item/PseudoThreeD/math.js"></script>
 <script src="../item/PseudoThreeD/objects.js"></script>
 <script src="../item/PseudoThreeD/renderer.js"></script>
+<script src="../item/PseudoThreeD/light.js"></script>
 <script src="../item/PseudoThreeD/Loader/objLoader.js"></script>
 <script src="../item/PseudoThreeD/Loader/glbLoader.js"></script>
 <script>
@@ -97,6 +111,10 @@ var refLineVisible = true;
 var modelZoom = 1;
 var statusBase = "";
 var refLine = null;
+var lightMode = "classic";   // classic = 页面 tint;light = Light(light.js)逐面着色
+var lightMarkers = true;     // 在画面上把启用的点光源画成小圆点
+var L = null;                // light.js 的 PTD.Light(初始化后赋值)
+var UI = {};               // 光照 UI 元素缓存
 var texOn = true;
 var texLevel = 2;      // 三角重心网格细分倍数(每面 level 平方 块),Loader.subdivideModel
 var lastBase = null;   // 未细分的原始模型(rebuild 时用当前 texLevel 重新细分)
@@ -173,11 +191,16 @@ function tickFps() {
 }
 
 function render() {
-    if (lightDirty) {
+    if (lightMode === "light" && L != null) {
+        L.applyScene();
+    } else if (lightDirty) {
         applyLight();
         lightDirty = false;
     }
     E.render();
+    if (lightMode === "light" && lightMarkers && L != null) {
+        L.markers(4);
+    }
     frames++;
     tickFps();
 }
@@ -595,6 +618,169 @@ function onWheel(e) {
     applyZoom();
     render();
 }
+/**光照状态行(模式 + Light.summary + 标记/双面)*/
+function lightStatusLine() {
+    var mode = lightMode === "light" ? "光源(light.js)" : "经典(tint)";
+    return "光照模式:" + mode + " " + (L == null ? "" : L.summary()) + " 标记:" + (lightMarkers ? "开" : "关") + " 双面受光:" + (L == null ? "" : (L.twoSided ? "开" : "关"));
+}
+
+function setLightStatus() {
+    document.getElementById("lightStatus").textContent = lightStatusLine();
+}
+
+/**把 UI 上的环境光/方向光/双面开关同步进 Light(light.js)*/
+function syncGlobalLight() {
+    if (L == null) { return; }
+    L.setAmbient({ color: UI.ambColor.value, intensity: parseFloat(UI.ambInt.value), on: UI.ambOn.checked === true });
+    L.setDir({ x: parseFloat(UI.dirX.value) || 0, y: parseFloat(UI.dirY.value) || 0, z: parseFloat(UI.dirZ.value) || 0, color: UI.dirColor.value, intensity: parseFloat(UI.dirInt.value), on: UI.dirOn.checked === true });
+    L.twoSided = UI.twoSided.checked === true;
+    L.enabled = lightMode === "light";
+    lightDirty = true;
+    setLightStatus();
+}
+
+function numBox(v) {
+    var n = document.createElement("input");
+    n.type = "number";
+    n.step = "10";
+    n.value = String(v);
+    n.style.width = "64px";
+    return n;
+}
+
+/**一个点光源的行 UI(启用/名称/颜色/强度/半径/x,y/z/删除);改动即写回 Light 的点光源对象*/
+function lightRow(p) {
+    var d = document.createElement("div");
+    var on = document.createElement("input");
+    on.type = "checkbox";
+    on.checked = p.on === true;
+    var nm = document.createElement("span");
+    nm.textContent = p.name;
+    var color = document.createElement("input");
+    color.type = "color";
+    color.value = p.color;
+    var inten = document.createElement("input");
+    inten.type = "range";
+    inten.min = "0";
+    inten.max = "2";
+    inten.step = "0.05";
+    inten.value = String(p.intensity);
+    var rad = document.createElement("input");
+    rad.type = "range";
+    rad.min = "20";
+    rad.max = "1200";
+    rad.step = "10";
+    rad.value = String(p.radius);
+    var x = numBox(p.x), y = numBox(p.y), z = numBox(p.z);
+    var del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "删除";
+    function dirty() { lightDirty = true; setLightStatus(); render(); }
+    on.onchange = function () { p.on = on.checked === true; dirty(); };
+    color.onchange = function () { p.color = color.value; dirty(); };
+    inten.oninput = function () { p.intensity = parseFloat(inten.value); dirty(); };
+    rad.oninput = function () { p.radius = parseFloat(rad.value); dirty(); };
+    x.oninput = function () { p.x = parseFloat(x.value) || 0; dirty(); };
+    y.oninput = function () { p.y = parseFloat(y.value) || 0; dirty(); };
+    z.oninput = function () { p.z = parseFloat(z.value) || 0; dirty(); };
+    del.onclick = function () { L.remove(p.id); renderLightRows(); dirty(); };
+    d.appendChild(on);
+    d.appendChild(nm);
+    d.appendChild(document.createTextNode(" 颜色 "));
+    d.appendChild(color);
+    d.appendChild(document.createTextNode(" 强度 "));
+    d.appendChild(inten);
+    d.appendChild(document.createTextNode(" 半径 "));
+    d.appendChild(rad);
+    d.appendChild(document.createTextNode(" x "));
+    d.appendChild(x);
+    d.appendChild(document.createTextNode(" y "));
+    d.appendChild(y);
+    d.appendChild(document.createTextNode(" z "));
+    d.appendChild(z);
+    d.appendChild(document.createTextNode(" "));
+    d.appendChild(del);
+    return d;
+}
+
+function renderLightRows() {
+    if (L == null) { return; }
+    var host = UI.lightList;
+    host.innerHTML = "";
+    var i;
+    for (i = 0; i < L.points.length; i++) { host.appendChild(lightRow(L.points[i])); }
+    setLightStatus();
+}
+
+/**光照 UI 绑定(在 started 块里调用;lightMode 默认 classic,行为与旧版一致)*/
+/**light.js 的 Light 是 class(与引擎 Tline/Tsurface 写法一致),这里实例化为页面光源场景*/
+function bindLightUI() {
+    L = new E.Light();
+    L.reset();
+    UI.lightMode = document.getElementById("lightMode");
+    UI.ambOn = document.getElementById("ambOn");
+    UI.ambColor = document.getElementById("ambColor");
+    UI.ambInt = document.getElementById("ambInt");
+    UI.dirOn = document.getElementById("dirOn");
+    UI.dirX = document.getElementById("dirX");
+    UI.dirY = document.getElementById("dirY");
+    UI.dirZ = document.getElementById("dirZ");
+    UI.dirColor = document.getElementById("dirColor");
+    UI.dirInt = document.getElementById("dirInt");
+    UI.lightMarkers = document.getElementById("lightMarkers");
+    UI.twoSided = document.getElementById("twoSided");
+    UI.lightList = document.getElementById("lightList");
+    UI.addLight = document.getElementById("addLight");
+    UI.clearLights = document.getElementById("clearLights");
+    UI.resetLight = document.getElementById("resetLight");
+    var inputs = [UI.ambOn, UI.ambColor, UI.ambInt, UI.dirOn, UI.dirX, UI.dirY, UI.dirZ, UI.dirColor, UI.dirInt, UI.twoSided];
+    var i;
+    for (i = 0; i < inputs.length; i++) {
+        inputs[i].addEventListener("input", function () { syncGlobalLight(); render(); });
+    }
+    UI.lightMode.addEventListener("change", function () {
+        lightMode = UI.lightMode.value;
+        L.enabled = lightMode === "light";
+        lightDirty = true;
+        setLightStatus();
+        render();
+    });
+    UI.lightMarkers.addEventListener("change", function () {
+        lightMarkers = UI.lightMarkers.checked === true;
+        setLightStatus();
+        render();
+    });
+    UI.addLight.addEventListener("click", function () {
+        L.addPoint({ x: 0, y: 0, z: -100, color: "#ff8800", intensity: 1, radius: 300, name: "点光" + (L.points.length + 1) });
+        renderLightRows();
+        lightDirty = true;
+        render();
+    });
+    UI.clearLights.addEventListener("click", function () {
+        L.clear();
+        renderLightRows();
+        lightDirty = true;
+        render();
+    });
+    UI.resetLight.addEventListener("click", function () {
+        L.reset();
+        UI.ambColor.value = "#ffffff";
+        UI.ambInt.value = "0.35";
+        UI.ambOn.checked = true;
+        UI.dirX.value = "0";
+        UI.dirY.value = "-0.4";
+        UI.dirZ.value = "-1";
+        UI.dirColor.value = "#ffffff";
+        UI.dirInt.value = "0.65";
+        UI.dirOn.checked = true;
+        UI.twoSided.checked = true;
+        renderLightRows();
+        lightDirty = true;
+        render();
+    });
+    renderLightRows();
+}
+
 lt_code.onload = function(){
     lt_code.init("PTD");
     lt_code.variable.addRun(function () {
@@ -649,6 +835,7 @@ lt_code.onload = function(){
             document.getElementById("status").textContent = "鼠标操作:" + (mouseOn ? "开(左键旋转/右键移动)" : "关");
         });
         Loader = E.Loader;
+        bindLightUI();
         document.getElementById("modelSel").addEventListener("change", function () {
             if (this.value === "") {
                 removeModel();
