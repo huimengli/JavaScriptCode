@@ -62,4 +62,4 @@
 
 - 只改写**未 push** 的 2 条提交(`git rebase -i HEAD~2` + 自定义 editor 脚本重写入中文标题与正文;`lt_code.js` 的本地改动先 `git stash push -- lt_code.js` 再 `stash pop` 恢复,未被卷入提交)。已推送历史 `aefb3238` 及更早未动(改写会让本地与远端分叉,需用户另行决定)。
 - 旧 → 新 hash:421beadb72e52ad6be3a6b7b744a0466abfccc45 → 32b88b5731b28acab1d056711827992ff410fa8f(`feat(AI): 支持 GLB 贴图取色与模型颜色选择器`);db81e9900bb3688b8506b8a120a86de24dcc783c → 78c829f7114af35eafd5f8b8cc030e50861815c3(`docs(AI): 记录贴图取色提交 hash,更新 Loader 与项目文档,重建 tree,3 轮测试`)。上表旧行保留(不改写历史)。
-- 约定:以后新提交一律中文标题与正文(保留 `type(AI):` 前缀),已记入 todo.md。
+- 约定:以后新提交一律中文标题与正文(保留 `type(AI):` 前缀),已记入 todo.md。- 用户规则(2026-11-27-12-12-10):不改写已推送提交;提交信息一律中文(保留 `type(AI):` 前缀)。后续 docs 提交 `92acc12…`(中文)记录了本次映射。
