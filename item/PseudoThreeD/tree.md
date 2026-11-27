@@ -1,6 +1,6 @@
 # tree — PseudoThreeD engine
 
-<!-- 重建时间:2026-11-27-17-53-16(新增 tests/2026-11-27-17-53-16_cc:common.js + route_ray/route_csm/route_cam + run_all.js + README/opinion/record_1..3;三条阴影线路对比) -->
+<!-- 重建时间:2026-11-27-17-53-16(新增 tests/2026-11-27-17-53-16_cc:common.js + route_ray/route_csm/route_cam + run_all.js + README/opinion/record_1..3;三条阴影线路对比;大小随本次提交刷新) -->
 
 ```text
 +-- PseudoThreeD/
@@ -32,7 +32,7 @@
     +-- math.js (17509 B)
     +-- need_user.md (1272 B)
     +-- objects.js (14039 B)
-    +-- progress.md (9717 B)
+    +-- progress.md (11368 B)
     +-- README.md (19210 B)
     +-- records/
       +-- 2026-10-19-17-23-26.md (2271 B)
@@ -48,7 +48,7 @@
       +-- 2026-11-27-12-24-30.md (1385 B)
       +-- 2026-11-27-13-45-00.md (5424 B)
       +-- 2026-11-27-14-30-00.md (5615 B)
-      +-- 2026-11-27-17-53-16.md (1386 B)
+      +-- 2026-11-27-17-53-16.md (2888 B)
     +-- renderer.js (10187 B)
     +-- tests/
       +-- 2026-10-19-17-23-26_cc/
@@ -125,7 +125,7 @@
         +-- run_all.js (5889 B)
       +-- opinion.md (15367 B)
     +-- todo.md (9441 B)
-    +-- tree.md (5518 B)
+    +-- tree.md (6298 B)
     +-- verify/
       +-- 2026-11-26-19-41-54/
         +-- page_final.png (18012 B)
