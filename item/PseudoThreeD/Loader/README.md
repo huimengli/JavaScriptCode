@@ -36,7 +36,10 @@
 - 面色优先级(页面实现):**贴图逐面采样 > `baseColorFactor` > 页面『模型颜色』(开关开时只覆盖 `faceColors` 为 null 的面) > 引擎默认 `#999`**。
 - 页面解码:`new Blob([bytes])` + `createImageBitmap`(回退 `blob:` URL + `Image`),解码一次缓存整块 `getImageData`;每面取 3 个 UV 的最近像素平均(`x=round(u*w-0.5)`,`y=round(v*h-0.5)`,glTF UV 原点左上),全透明像素跳过。不用 fetch/XHR,file:// 可用。
 - 实测:Fox.glb(1024×1024 贴图)576 面 → 32 种毛色,画布主色 `rgb(219,135,41)`;cube.glb(只有 baseColorFactor)保持 `#3399e6` 不被『模型颜色』覆盖。
+- **细分(2026-11-27-12-24-30)**:`L.subdivideModel(model, level)` 把每个三角按重心网格细分成 `level²` 个小三角(位置与 UV 线性插值,`faceTex`/`faceColors` 继承;`level=1` 直接返回原模型)。小三角的 UV 跨度小,逐面取色的分辨率从"面数"提高到 `level²` 倍,块状明显减轻(实测 Fox 取色种类 level1→4 = 4→13→40→78)。
+- 页面配合:三角**重心** UV 的**双线性**采样(全透明像素权重记 0,全 0 返回 null),`#texLevel` 选择器 1/2/3/4(默认 2),`rebuildModel()` 用原始模型(`lastBase`)按当前档位重新细分。
 - 局限:逐面 3 像素平均是**近似着色(块状)**,不是纹理映射(引擎是 Canvas2D painter,无 UV 插值);外部 `uri` 贴图(非内嵌)不解析。
+- 代价(实测 Fox):面数 576/2304/5184/9216 → fps 60/55~60/44/26;档位由用户权衡,页面无隐藏默认(状态行显示 `细分xN`)。
 ## 不支持(本阶段明确范围)
 
 - 贴图(纹理)、蒙皮/skinning、动画(播放)、morph target、稀疏 accessor、正交相机;面为平面着色(flat),光照沿用页面的逐通道乘。

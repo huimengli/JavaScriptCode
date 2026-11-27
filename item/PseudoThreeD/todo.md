@@ -47,3 +47,11 @@
     - [x] 页面 #modelColor + #modelColorOn(只覆盖无材质色面;实测 cow 红、cube.glb 保 #3399e6)
     - [x] 页面贴图解码(Blob+createImageBitmap 回退 Image,缓存 1024×1024)+ 逐面 3 UV 平均;优先级 贴图 > baseColor > 模型色 > 默认(3 项全实测)
     - [x] 3 轮验证全 PASS(Node 解析 / Fox 32 毛色 + 导出图 / 优先级与 fps 56~61)+ 文档 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-27-12-12-10 规则:提交信息(标题与正文)用中文(保留 `type(AI):` 前缀)+ 不改写已推送(存在于 origin)的提交历史;只改写未 push 的提交
+- [x] 2026-11-27-12-12-10 最近几次提交的标题与正文改为中文(→ records/2026-11-27-12-12-10.md)
+    - [x] 未 push 的 2 条已改写:421bead→32b88b5(feat 中文)、db81e99→78c829f(docs 中文);progress.md 已记录旧→新 hash 映射(lt_code.js 用 stash 保护,未卷入提交)
+    - [x] 用户答复:不改写已推送提交(aefb323 及更早 15 条英文提交保持原样),规则写入 todo(见上一行)
+- [x] 2026-11-27-12-24-30 优化 GLB 贴图着色质量:逐面块状 → 接近正确纹理渲染(→ records/2026-11-27-12-24-30.md)
+    - [x] Loader 新增 `subdivideModel(model, level)`(重心网格细分,面数 576·level² 精确 2304/5184/9216;边中点 UV 与位置逐位一致;父面积守恒 1.000000)
+    - [x] 页面 `#texLevel` 1/2/3/4(默认 2)+ 三角重心 UV 双线性采样(全透明权重 0);取色种类 level1→4 = 4→13→40→78;`lastBase` 保存原始模型供 rebuild
+    - [x] 3 轮验证全 PASS(Node 细分/采样数值 + 浏览器档位密度与 fps 60/55~60/44/26 + 固定姿态对比/cow 无UV/cube.glb 保色)+ 文档 + 本地 commit(中文,hash 见 progress.md)

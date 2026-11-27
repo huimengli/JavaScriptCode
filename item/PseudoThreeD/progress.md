@@ -37,6 +37,14 @@
 - 实测:Fox → 32 种毛色(画布主色 `rgb(219,135,41)`),关闭回 `#999` 再开用缓存,导出图肉眼可见橙狐(verify/2026-11-27-11-43-17/fox_textured.png 25591 B);cube.glb 保 `#3399e6` 不被模型色覆盖;cow `#999`→红;fps 56~61;引擎 4 文件 diff 空;console 0。局限:逐面 3 像素平均是近似(块状),非纹理映射。
 - 3 轮全 PASS。详见 tests/2026-11-27-11-43-17_cc/ 与 verify/2026-11-27-11-43-17/。未 push(见下表)。
 
+## session 2026-11-27-12-24-30 — 贴图着色质量优化(重心网格细分 + 双线性采样)
+
+- 需求(用户 + 对比图):「看这张图,左边是你解析的,右侧是正确的解析,需要你修改优化一下」。根因:引擎每个 `Ttriangle` 只能一个纯色,逐面取 3 顶点平均 = 对大三角取一点,分辨率=面数(576)→ 块状。
+- 已执行:① `Loader.subdivideModel(model, level)`(重心网格细分,每面 `level²` 小三角,位置与 UV 线性插值,`faceTex`/`faceColors` 继承;level=1 原样返回);② 页面 `#texLevel` 1/2/3/4(默认 2),面色改为**三角重心 UV 双线性采样**(全透明权重 0),`lastBase` 保存原始模型供 `rebuildModel()` 按档位重建;状态行加 `细分xN`。引擎 4 文件与 lt_code.js 未改动。
+- 实测:Fox 取色种类 level1→4 = 4→13→40→78,面数 576/2304/5184/9216,fps 60→55~60→44→26;同姿态(`rotX=20`,`rotMode=off`)level4 出现腿部/耳部连续渐变(接近用户右图);无 UV 的 cow.obj 不被细分(1 色),cube.glb 保 `#3399e6`;细分后优先级不变,关贴图回退模型色;console 0。
+- 3 轮全 PASS(详见 tests/2026-11-27-12-24-30_cc/ 与 verify/2026-11-27-12-24-30/);局限如实记录(仍是近似块状,非纹理映射;level 越大越接近、帧率越低)。
+- 已 update:Loader/README.md、README.md、tree.md(122 行)、tests/opinion.md(累积)、todo.md(补记 12-12-10 规则与本次勾选)、records/2026-11-27-12-24-30.md(结果)。
+- 未 push:local commit only(见下表)。
 ## Git Commit Records
 
 | time | branch | hash | message | remote |
@@ -59,6 +67,9 @@
 | 2026-11-26-22-18-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record active-object commit hash, README mouse target, rebuild tree, 3 rounds tests | 未 push(local only) |
 | 2026-11-27-12-20-00 | future/AI_PseudoThreeD | 92acc1215027e867ba5b4aa72f9c4946ab1303d0 | docs(AI): 记录提交信息改中文的 hash 映射,更新 progress 与 todo | 未 push(local only) |
 | 2026-11-27-12-22-30 | future/AI_PseudoThreeD | 0fa0ec11d9ff6a102a42abff62735b2125f53ddd | docs(AI): 记录用户规则(不改写已推送提交、提交信息用中文)与本次结果 | 未 push(local only) |
+| 2026-11-27-13-07-30 | future/AI_PseudoThreeD | 0043bbedab86944b0ed63a2a71a6c45e0af0c1f4 | feat(AI): 用重心网格细分提高 GLB 贴图取色分辨率,三角重心双线性采样 | 未 push(local only) |
+| 2026-11-27-13-08-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): 记录细分优化提交 hash,Loader README 与 README 新章节,重建 tree,3 轮测试 | 未 push(local only) |
+
 
 | 2026-11-27-12-08-00 | future/AI_PseudoThreeD | 421beadb72e52ad6be3a6b7b744a0466abfccc45 | feat(AI): support GLB texture color sampling and a model color picker | 未 push(local only) |
 | 2026-11-27-12-08-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record texture-color commit hash, README + Loader README UV/texture section, rebuild tree, archive progress, 3 rounds tests | 未 push(local only) |### 提交信息改中文(2026-11-27-12-12-10,records/2026-11-27-12-12-10.md)
