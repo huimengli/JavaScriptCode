@@ -467,6 +467,68 @@ if (!lt_code.PseudoThreeD.Loader) {
         return tobj;
     };
 
+    /**把模型三角网格按重心网格细分(level² 小三角),位置与 UV 线性插值,faceTex/faceColors 沿用
+     * 用途:引擎每个 Ttriangle 只能一个纯色,细分后小三角的 UV 跨度变小,逐面取色的分辨率从"面数"提高到 level² 倍,块状明显减轻
+     * @param {object} model parseGlb/parseObj 输出
+     * @param {number} level 1=原样(直接返回 model),2..4=每面分成 level² 小三角
+     * @returns {object} 新模型(points 追加插值顶点,uvs 平行,faces/faceColors/faceTex 为细分后序列)
+     */
+    L.subdivideModel = function (model, level) {
+        level = level == null ? 1 : level;
+        if (level < 1) { level = 1; }
+        if (level === 1) { return model; }
+        var pts = model.points;
+        var ptsOut = pts.slice();
+        var uvOut = model.uvs != null ? model.uvs.slice() : null;
+        var facesOut = [], colorOut = [], texOut = [];
+        var vcache = {};
+        var vid = function (ia, ib, ic, i, j) {
+            var key = ia + "_" + ib + "_" + ic + "_" + i + "_" + j;
+            if (vcache[key] != null) { return vcache[key]; }
+            var A = pts[ia], B = pts[ib], C = pts[ic];
+            var s = i / level, u = j / level;
+            ptsOut.push({ x: A.x + s * (B.x - A.x) + u * (C.x - A.x), y: A.y + s * (B.y - A.y) + u * (C.y - A.y), z: A.z + s * (B.z - A.z) + u * (C.z - A.z) });
+            var idx = ptsOut.length - 1;
+            if (uvOut != null) {
+                var ua = model.uvs[ia], ub = model.uvs[ib], uc = model.uvs[ic];
+                if (ua == null || ub == null || uc == null) { uvOut.push(null); }
+                else { uvOut.push({ x: ua.x + s * (ub.x - ua.x) + u * (uc.x - ua.x), y: ua.y + s * (ub.y - ua.y) + u * (uc.y - ua.y) }); }
+            }
+            vcache[key] = idx;
+            return idx;
+        };
+        var k, i, j;
+        for (k = 0; k < model.faces.length; k++) {
+            var fa = model.faces[k];
+            if (fa.length < 3) { continue; }
+            var ia = fa[0], ib = fa[1], ic = fa[2];
+            var color = model.faceColors != null ? model.faceColors[k] : null;
+            var tex = model.faceTex != null ? model.faceTex[k] : -1;
+            for (i = 0; i < level; i++) {
+                for (j = 0; i + j < level; j++) {
+                    facesOut.push([vid(ia, ib, ic, i, j), vid(ia, ib, ic, i + 1, j), vid(ia, ib, ic, i, j + 1)]);
+                    colorOut.push(color);
+                    texOut.push(tex);
+                    if (i + j + 1 < level) {
+                        facesOut.push([vid(ia, ib, ic, i + 1, j), vid(ia, ib, ic, i, j + 1), vid(ia, ib, ic, i + 1, j + 1)]);
+                        colorOut.push(color);
+                        texOut.push(tex);
+                    }
+                }
+            }
+        }
+        return {
+            name: model.name,
+            points: ptsOut,
+            faces: facesOut,
+            faceColors: colorOut,
+            uvs: uvOut,
+            faceTex: texOut,
+            textures: model.textures,
+            stats: { vertices: ptsOut.length, faces: facesOut.length, triangles: facesOut.length, textures: model.textures == null ? 0 : model.textures.length, level: level }
+        };
+    };
+
     /**URL -> Tobject(全局fetch可用时)*/
     L.loadObjUrl = function (url, opts) {
         return fetch(url).then(function (res) {

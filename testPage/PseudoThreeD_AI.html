@@ -47,7 +47,13 @@
     </select></label>
     <label><input type="checkbox" id="markersOn" /> 模型点标记(逐顶点红点,关闭更省)</label>
     <label><input type="checkbox" id="fitOn" checked="checked" /> 模型自适应尺寸(缩放到约300单位)</label>
-    <label><input type="checkbox" id="texOn" checked="checked" /> 贴图着色(GLB 基础色贴图逐面采样,取3个UV像素平均)</label>
+    <label><input type="checkbox" id="texOn" checked="checked" /> 贴图着色(GLB 基础色贴图逐面取色,三角重心双线性采样)</label>
+    <label>贴图细分 <select id="texLevel">
+        <option value="1">1(每面1块,最快)</option>
+        <option value="2" selected="selected">2(每面4块,推荐)</option>
+        <option value="3">3(每面9块)</option>
+        <option value="4">4(每面16块)</option>
+    </select></label>
     <label>模型颜色 <input type="color" id="modelColor" value="#999999" /> <input type="checkbox" id="modelColorOn" /> 覆盖无材质色的面</label>
     <button id="unloadModel" type="button">卸载模型</button>
     <div id="fpsVal"></div>
@@ -92,6 +98,8 @@ var modelZoom = 1;
 var statusBase = "";
 var refLine = null;
 var texOn = true;
+var texLevel = 2;      // 三角重心网格细分倍数(每面 level 平方 块),Loader.subdivideModel
+var lastBase = null;   // 未细分的原始模型(rebuild 时用当前 texLevel 重新细分)
 var modelColorOn = false;
 var modelColorValue = "#999999";
 var texCache = {};   // 贴图字节签名 -> {w,h,data} (解码一次缓存,整块 getImageData)
@@ -323,28 +331,47 @@ function rgbHex(r, g, b) {
     return "#" + h(r) + h(g) + h(b);
 }
 
-/**一个三角的面色:3个UV各自取最近像素(glTF UV 原点左上: x=u*w-0.5, y=v*h-0.5),全透明像素跳过*/
+/**双线性采样贴图一点(glTF UV 原点左上:x=u*w-0.5,y=v*h-0.5);全透明像素权重记 0*/
+function sampleBilinear(tex, u, v) {
+    var x = u * tex.w - 0.5, y = v * tex.h - 0.5;
+    var x0 = Math.floor(x), y0 = Math.floor(y);
+    var fx = x - x0, fy = y - y0;
+    var x1 = x0 + 1, y1 = y0 + 1;
+    if (x0 < 0) { x0 = 0; }
+    if (x1 > tex.w - 1) { x1 = tex.w - 1; }
+    if (y0 < 0) { y0 = 0; }
+    if (y1 > tex.h - 1) { y1 = tex.h - 1; }
+    var w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+    var sum = 0, rr = 0, gg = 0, bb = 0, q;
+    var px00 = (y0 * tex.w + x0) * 4, px10 = (y0 * tex.w + x1) * 4, px01 = (y1 * tex.w + x0) * 4, px11 = (y1 * tex.w + x1) * 4;
+    var ws = [w00, w10, w01, w11], ps = [px00, px10, px01, px11];
+    for (q = 0; q < 4; q++) {
+        var a = tex.data[ps[q] + 3];
+        if (a === 0) { continue; }
+        var wgt = ws[q] * a / 255;
+        if (wgt <= 0) { continue; }
+        rr += tex.data[ps[q]] * wgt;
+        gg += tex.data[ps[q] + 1] * wgt;
+        bb += tex.data[ps[q] + 2] * wgt;
+        sum += wgt;
+    }
+    if (sum <= 0) { return null; }
+    return rgbHex(rr / sum, gg / sum, bb / sum);
+}
+
+/**一个三角的面色:三角重心 UV 的双线性采样(细分后小三角 UV 跨度小,取色接近连续)*/
 function sampleFace(model, faceIndex, tex) {
     var f = model.faces[faceIndex];
-    var r = 0, g = 0, b = 0, n = 0, i;
+    var u = 0, v = 0, n = 0, i;
     for (i = 0; i < f.length; i++) {
         var uv = model.uvs[f[i]];
         if (uv == null) { continue; }
-        var x = Math.round(uv.x * tex.w - 0.5);
-        var y = Math.round(uv.y * tex.h - 0.5);
-        if (x < 0) { x = 0; }
-        if (x >= tex.w) { x = tex.w - 1; }
-        if (y < 0) { y = 0; }
-        if (y >= tex.h) { y = tex.h - 1; }
-        var p = (y * tex.w + x) * 4;
-        if (tex.data[p + 3] === 0) { continue; }
-        r += tex.data[p];
-        g += tex.data[p + 1];
-        b += tex.data[p + 2];
+        u += uv.x;
+        v += uv.y;
         n++;
     }
     if (n === 0) { return null; }
-    return rgbHex(r / n, g / n, b / n);
+    return sampleBilinear(tex, u / n, v / n);
 }
 
 /**面色优先级:贴图采样 > baseColorFactor > 模型颜色(开关开) > 引擎默认 #999*/
@@ -391,30 +418,38 @@ function setStatusModel(txt) {
 /**把解析好的模型挂进场景(先卸载旧模型);面数预算/点标记/自适应按当前UI*/
 function addModel(model, srcName, keepZoom) {
     removeModel();
-    lastModel = model;
+    lastBase = model;
     lastName = srcName;
     if (keepZoom !== true) { modelZoom = 1; }
+    // 细分只在"贴图开着 + 模型有UV + 有内嵌贴图"时做(位置与UV线性插值,见 Loader.subdivideModel)
+    var srcModel = model;
+    var level = 1;
+    if (texOn && texLevel > 1 && model.uvs != null && model.textures != null && model.textures.length > 0) {
+        srcModel = Loader.subdivideModel(model, texLevel);
+        level = texLevel;
+    }
+    lastModel = srcModel;
     var s = 1;
     if (fitOn) {
-        var dim = rawMaxDim(model);
+        var dim = rawMaxDim(srcModel);
         if (dim > 0) { s = 300 / dim; }
     }
-    modelObj = Loader.toTobject(model, { scale: s, markers: markersOn, maxTriangles: budget });
+    modelObj = Loader.toTobject(srcModel, { scale: s, markers: markersOn, maxTriangles: budget });
     recordBase(modelObj);
     // 加载模型时自动隐藏 cube(页面 demo cube 与模型是两个独立 Tobject,sceneTargets 都会画)
     document.getElementById("cubeOn").checked = false;
     setCubeVisible(false);
     var st = model.stats;
-    statusBase = "模型:" + srcName + " 顶点" + st.vertices + " 三角" + st.triangles + " 已渲染面" + modelObj.surface.length + " scale=" + Math.round(s * 100) / 100 + (budget > 0 ? " 预算" + budget : "");
+    statusBase = "模型:" + srcName + " 顶点" + st.vertices + " 三角" + st.triangles + " 已渲染面" + modelObj.surface.length + " scale=" + Math.round(s * 100) / 100 + (budget > 0 ? " 预算" + budget : "") + (level > 1 ? " 细分x" + level : "");
     texStatus = "";
     applyZoom();
     paintFaces();
     setStatusModel(modelStatusLine());
     render();
-    if (texOn && model.textures != null && model.textures.length > 0) {
-        decodeAll(model, function (ok) {
+    if (texOn && srcModel.textures != null && srcModel.textures.length > 0) {
+        decodeAll(srcModel, function (ok) {
             paintFaces();
-            texStatus = " 贴图" + ok + "/" + model.textures.length + " 已着色面" + lastTexApplied;
+            texStatus = " 贴图" + ok + "/" + srcModel.textures.length + " 已着色面" + lastTexApplied;
             setStatusModel(modelStatusLine());
             render();
         });
@@ -422,8 +457,8 @@ function addModel(model, srcName, keepZoom) {
 }
 
 function rebuildModel() {
-    if (lastModel != null) {
-        addModel(lastModel, lastName, true);
+    if (lastBase != null) {
+        addModel(lastBase, lastName, true);
     }
 }
 
@@ -645,6 +680,11 @@ lt_code.onload = function(){
         document.getElementById("refLineOn").addEventListener("change", function () {
             setRefLineVisible(this.checked === true);
             render();
+        });
+        document.getElementById("texLevel").addEventListener("change", function () {
+            texLevel = parseInt(this.value, 10);
+            if (isNaN(texLevel) || texLevel < 1) { texLevel = 1; }
+            rebuildModel();
         });
         document.getElementById("texOn").addEventListener("change", function () {
             texOn = this.checked === true;
