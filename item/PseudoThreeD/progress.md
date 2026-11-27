@@ -58,4 +58,8 @@
 | 2026-11-26-22-17-30 | future/AI_PseudoThreeD | 39aeb1c1431df0a174a441e22575ee5c1aad9bfa | feat(AI): mouse drag and auto rotation drive the active object (loaded model first, cube otherwise) | 未 push(local only) |
 | 2026-11-26-22-18-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record active-object commit hash, README mouse target, rebuild tree, 3 rounds tests | 未 push(local only) |
 | 2026-11-27-12-08-00 | future/AI_PseudoThreeD | 421beadb72e52ad6be3a6b7b744a0466abfccc45 | feat(AI): support GLB texture color sampling and a model color picker | 未 push(local only) |
-| 2026-11-27-12-08-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record texture-color commit hash, README + Loader README UV/texture section, rebuild tree, archive progress, 3 rounds tests | 未 push(local only) |
+| 2026-11-27-12-08-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): record texture-color commit hash, README + Loader README UV/texture section, rebuild tree, archive progress, 3 rounds tests | 未 push(local only) |### 提交信息改中文(2026-11-27-12-12-10,records/2026-11-27-12-12-10.md)
+
+- 只改写**未 push** 的 2 条提交(`git rebase -i HEAD~2` + 自定义 editor 脚本重写入中文标题与正文;`lt_code.js` 的本地改动先 `git stash push -- lt_code.js` 再 `stash pop` 恢复,未被卷入提交)。已推送历史 `aefb3238` 及更早未动(改写会让本地与远端分叉,需用户另行决定)。
+- 旧 → 新 hash:421beadb72e52ad6be3a6b7b744a0466abfccc45 → 32b88b5731b28acab1d056711827992ff410fa8f(`feat(AI): 支持 GLB 贴图取色与模型颜色选择器`);db81e9900bb3688b8506b8a120a86de24dcc783c → 78c829f7114af35eafd5f8b8cc030e50861815c3(`docs(AI): 记录贴图取色提交 hash,更新 Loader 与项目文档,重建 tree,3 轮测试`)。上表旧行保留(不改写历史)。
+- 约定:以后新提交一律中文标题与正文(保留 `type(AI):` 前缀),已记入 todo.md。
