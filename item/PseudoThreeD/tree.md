@@ -1,6 +1,6 @@
 # tree — PseudoThreeD engine
 
-<!-- 重建时间:2026-11-27-14-19-00(新增 light.js、tests/2026-11-27-13-45-00_cc、verify/2026-11-27-13-45-00;页面、README、progress、todo 已更新) -->
+<!-- 重建时间:2026-11-27-16-30-00(新增 light.js 阴影、tests/2026-11-27-14-30-00_cc、verify/2026-11-27-14-30-00(22 图 + README);页面、README、progress、todo 已更新) -->
 
 ```text
 +-- PseudoThreeD/
@@ -23,16 +23,16 @@
       +-- make_cube_glb.js (3334 B)
       +-- make_preset_data.js (1703 B)
       +-- pyramid.obj (337 B)
-  +-- README.md (15378 B)
+  +-- README.md (19210 B)
   +-- ai_buckup/
     +-- progress.md_2026-11-27-11-59-00.md (17509 B)
   +-- core.js (6905 B)
   +-- harness.js (10917 B)
-  +-- light.js (11920 B)
+  +-- light.js (21122 B)
   +-- math.js (17509 B)
   +-- need_user.md (1272 B)
   +-- objects.js (14039 B)
-  +-- progress.md (12670 B)
+  +-- progress.md (15029 B)
   +-- records/
     +-- 2026-10-19-17-23-26.md (2271 B)
     +-- 2026-11-26-17-38-26.md (1565 B)
@@ -45,7 +45,8 @@
     +-- 2026-11-27-11-43-17.md (4708 B)
     +-- 2026-11-27-12-12-10.md (2508 B)
     +-- 2026-11-27-12-24-30.md (1385 B)
-    +-- 2026-11-27-13-45-00.md (4026 B)
+    +-- 2026-11-27-13-45-00.md (5424 B)
+    +-- 2026-11-27-14-30-00.md (5615 B)
   +-- renderer.js (10187 B)
   +-- tests/
     +-- 2026-10-19-17-23-26_cc/
@@ -104,9 +105,14 @@
       +-- record_2.md (1372 B)
       +-- record_3.md (1853 B)
       +-- record_4.md (2021 B)
-    +-- opinion.md (11820 B)
-  +-- todo.md (7493 B)
-  +-- tree.md (3903 B)
+    +-- 2026-11-27-14-30-00_cc/
+      +-- opinion.md (3468 B)
+      +-- record_1.md (2723 B)
+      +-- record_2.md (2972 B)
+      +-- record_3.md (3432 B)
+    +-- opinion.md (13701 B)
+  +-- todo.md (8863 B)
+  +-- tree.md (5611 B)
   +-- verify/
     +-- 2026-11-26-19-41-54/
       +-- README.md (861 B)
@@ -135,4 +141,28 @@
       +-- fox_light_left.png (27080 B)
       +-- fox_light_point.png (32296 B)
       +-- fox_light_right.png (27064 B)
+    +-- 2026-11-27-14-30-00/
+      +-- README.md (2790 B)
+      +-- r12_A_classic.png (31233 B)
+      +-- r12_C_top_light.png (41480 B)
+      +-- r12_D_left.png (44120 B)
+      +-- r12_E_right.png (44106 B)
+      +-- r12_F_off.png (43230 B)
+      +-- r12_H_dark90.png (44140 B)
+      +-- r12_I_grid8.png (28808 B)
+      +-- r12_J_grid48.png (63706 B)
+      +-- r12_K_blue.png (44835 B)
+      +-- r12_L_hidden.png (19448 B)
+      +-- r12_Q_two_lights.png (44074 B)
+      +-- r12b_S1_cow_budget2000.png (64723 B)
+      +-- r12b_S2_cow_budget500.png (66568 B)
+      +-- r12b_T1_beast_budget500.png (48170 B)
+      +-- r12b_T2_beast_budget2000.png (48718 B)
+      +-- r15_B_unload.png (32127 B)
+      +-- r16_D_scale2.png (52437 B)
+      +-- r16_F_model_right.png (45088 B)
+      +-- r16_G_model_left.png (44721 B)
+      +-- r17_A_rot0.png (39171 B)
+      +-- r17_B_rot45.png (53580 B)
+      +-- r17_C_rot135.png (53769 B)
 ```

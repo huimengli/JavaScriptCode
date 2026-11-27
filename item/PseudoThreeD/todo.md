@@ -61,3 +61,8 @@
     - [x] `render()` 光源模式逐帧 `L.applyScene()`(法线随自转变化,实测 2304 面×3 光 6.07 ms/帧),经典模式保持 `lightDirty` 与既有行为(切回经典亮度 441~443 复原)
     - [x] 4 轮验证全 PASS(Node 数学 / 浏览器着色+标记+fps / UI 增删开关恢复+cow+cube+切回经典 / class 改写后复验)+ README 新章节 + tree 重建 + 本地 commit(中文,hash 见 progress.md)
     - [x] 用户追加要求:`lt_code.PseudoThreeD.Light = class` 写法(不用 IIFE);工具函数改为类方法,页面改 `L = new E.Light()`;改写后重跑 Node 轮 1 + 浏览器复验(追加轮 4)
+- [x] 2026-11-27-14-30-00 演示界面下方添加白色平台,用来接受点光源的阴影(→ records/2026-11-27-14-30-00.md)
+    - [x] `light.js` 扩展阴影:`shadow{on,dark,dirShadow,maxFaces}` + `setShadow` / `setBlockers` / `prepBlockers` / `rayHit` / `factorsAtShadow` / `shadowStats`(射线-三角遮挡测试,被遮挡时该点光源贡献 0,全遮挡时环境/方向乘 1-dark)
+    - [x] 页面新增白色平台 Tobject(网格方格,4 点 Tsurface,白色基色)+ `#platOn` `#platGrid` `#platSize` `#platY` `#platColor` `#shadowOn` `#shadowDark` `#blockerBudget` + 阴影状态行;遮挡体用未细分原始模型的 shadow proxy,每帧同步 modelObj transform
+    - [x] 3 轮验证(Node 射线遮挡数学 / 浏览器阴影可见+随光源移动 / UI 交互与 fps)+ 文档(README、tree)+ 本地 commit(中文)
+    - [x] 阴影数学 Node 19 项 PASS;浏览器暗区 90→204/179(光源左/右)、模型 ×2 → 287、自转 45°/135° → 270/276、卸载清除暗区;UI 8/24/48 网格、预算 500→288 三角、浓度 0.9 → rgb(9,9,9);经典模式与 console 0;2 条本地 commit(中文,hash 见 progress.md)

@@ -84,3 +84,13 @@
 - 改法:去掉 IIFE,`light.js` 成为 `lt_code.PseudoThreeD.Light = class { ... }`(与引擎 `Tline/Tsurface/Tobject` 一致);`parseColor/clamp255/scaleColor/norm3/prep/setAmbient/setDir/addPoint/remove/clear/factorsAt/shade/faceGeom/shadeObject/applyScene/markers/summary/reset` 全为类方法,`ambient/dir/points/twoSided/maxFactor/enabled/dirty/nextId/_amb/_dirN/_dirCol/_pts` 为实例字段;命名色表留在模块级 `LIGHT_NAMED`。
 - 用法:`var L = new lt_code.PseudoThreeD.Light();`(页面 `L = new E.Light()`),每帧 `L.applyScene(targets)`;实例隔离(两实例点光源互不影响,实测)。
 - 复验(Node + 浏览器)PASS:与 IIFE 版趋势一致(衰减 1.5/1.2/1.6 夹取;twoSided 反向 0;退化三角法线 0;cube 12 面 3 色;法线随 rotX90/rotY90;markers 1/2;enabled=false 0;2304 面×3 光每帧 6.07ms;classic 443;加点光 314→380;标记像素开/关差 44;左光左半区 434;删除行/清空/恢复生效;cow 106 色 fps 60;切回 classic 441;console 0)。详见 tests/2026-11-27-13-45-00_cc/record_4.md。
+
+## 2026-11-27-14-30-00 — 白色平台 + 点光源阴影(light.js 阴影射线遮挡),3 轮全 PASS
+
+- 平台:页面新增 `Tobject` + `(n+1)²` 网格 4 点 `Tsurface`,基色白(y=170,宽500,网格24),`#platOn/#platGrid/#platSize/#platY/#platColor` 即时重建;显隐走注册表增删键(引擎不改)。
+- 阴影:`Light` 扩展 `shadow{on,dark,dirShadow,maxFaces,selfSkip}` + `setShadow/setBlockers/prepBlockers/rayHit/factorsAtShadow/shadeObject(shadeObject 带 skip)/shadowStats`;逐面射线-三角(Möller–Truembert + AABB 预拒绝)遮挡,被遮光源贡献 0,全遮时环境+方向乘 `1-dark`;遮挡体 = 未细分原始模型 proxy,每帧同步 `modelObj.transform`,`maxFaces` 跨步抽样。
+- 轮 1 PASS(Node 19):数学、AABB、浓度 0.65→`rgb(31,31,31)`/0.9→`rgb(9,9,9)`、自遮挡跳过、预算计数、transform parity、耗时 8~17 ms。
+- 轮 2 PASS(浏览器像素):暗区 90 格(中心 402,413)→ 光源左/右 204/179;模型 ×2 → 287 格;平移 ±120 暗区移动;自转 45°/135° proxy 欧拉逐位同步、暗区 270/276;`#shadowOn` 关 0 暗格;卸载模型清除暗区与陈旧色;22 图见 verify。
+- 轮 3 PASS(浏览器 UI/性能/兼容):grid 8/24/48 = 64/576/2304 格;预算 500 → 288 三角;两光/删除行;`#resetLight` 默认;经典模式平台单色 `rgb(51,102,255)`、Fox 13 色;每帧 19.8 → 28.7~30.1 ms(grid24+阴影),grid8 21.6,subdiv1 12.7,beast 1075 ms;console 0;引擎 diff 空。
+- 关键坑:Q 向量 = `T × E1`;AABB 用最后三角 `tris.length - 9`;`rayHit` 先 `prep()`;受光对象不能是自己的遮挡体(`skip` + proxy `selfOf`),`selfSkip = 8` 防自遮挡遮黑模型;UI 事件会重写光源(必须走 `#addLight` + 行输入)。
+- 局限:逐面纯色阴影;跨步抽样三角可漏光;`selfSkip` 使贴近平台的遮挡体不计;模型无自阴影(只 N·L)。详见 tests/2026-11-27-14-30-00_cc/。

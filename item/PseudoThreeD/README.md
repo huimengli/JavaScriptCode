@@ -25,7 +25,7 @@ model/camera hierarchy transform(parent chain)-> view transform -> depth attenua
 | math.js | `vector3`(rotZ/rotX/rotY/rotate/getAngle/toVector2...)`vector2` `Euler`(setFromQuaternion)`Quaternion`(FromEuler/FromAxisAngle/rotateVector/multiplyQuaternions/slerp...) |
 | objects.js | `Tobject` `Tline` `Tsurface` `cubeTobject`(8点,12线,6面) |
 | renderer.js | `render(list,w,c,r)` `draw` `drawPoint` `drawLine` `setCamera(pos,euler)` `worldOf` `viewOf` |
-| light.js | `Light` class(见下节光源):`setAmbient` `setDir` `addPoint` `remove` `clear` `factorsAt` `shade` `faceGeom` `shadeObject` `applyScene` `markers` `summary` `reset` |
+| light.js | `Light` class(见下节光源与阴影):`setAmbient` `setDir` `addPoint` `remove` `clear` `setShadow` `setBlockers` `factorsAt` `factorsAtShadow` `shade` `faceGeom` `shadeObject` `applyScene` `shadowStats` `markers` `summary` `reset` |
 
 ## 使用
 
@@ -44,6 +44,7 @@ E.render();
 - 场景:cube 中心位于世界原点 (0,0,0),相机 (0,0,-300) 且朝向无旋转 —— 中心投影 `k = 1 - 300/900`,正好落在画布中心 (400,300)(实测包围盒中心 399.5,297)。cube 自转由 `requestAnimationFrame` 驱动(2026-11-26-19-41-54:50 ms `setInterval` = 20 fps → rAF + delta-time,实测 60 fps);另有一条独立 Tline(基色 `#0a0`)作参考。
 - UI(右上角面板,2026-11-26-18-58-15 扩展,2026-11-26-19-41-54 再加模型区):光照颜色、背景颜色(两个 `input[type=color]`);旋转模式(下拉:`关闭/绕X/绕Y/绕Z/绕XY`);FPS 显示器(开关);鼠标操作(开关,左键拖拽旋转 / 右键拖拽移动);模型(下拉:无/cow.obj/beast.obj/Fox.glb/cube.obj/cube.glb + 本地文件 `.obj/.glb` + 面数预算 全部/2000/6000/20000 + 模型点标记开关 + 自适应尺寸开关 + 卸载按钮 + 模型状态行)。
 - 新增(2026-11-26-21-38-11):`显示 cube` 开关(默认开,**加载模型时自动关闭**,卸载模型时自动恢复;显隐由注册表增删 `cube.Tobject` 键实现,引擎无需改动);`显示绿色参考线` 开关(默认开,隐藏时删除 `PTD.lines` 里那条线);**滚轮缩放模型**(canvas `wheel` 每格 ×1.1 / ÷1.1,范围 0.02~50,写入 `modelObj.transform.scale`,状态行显示『缩放』值)。
+- 新增(2026-11-27-14-30-00):**白色平台 + 点光源阴影**:平台开关 `显示平台`、网格(8/24/48)、宽度 `#platSize`、高度 `#platY`、平台颜色 `#platColor`;阴影开关 `#shadowOn`、阴影浓度 `#shadowDark`(0~0.9)、遮挡面预算 `#blockerBudget`(500/1000/2000/4000);`#shadowStatus` 状态行(平台参数 + 遮挡体名/面数 + 遮挡三角数 + 本帧阴影面/总面)。见下节。
 - 新增(2026-11-27-13-45-00):**光照模式**选择器 `经典(全局光照色逐面乘)` / `光源(light.js)`(默认经典,行为与旧版一致);环境光(颜色+强度+开关)、方向光(开关 + 方向 x/y/z + 颜色 + 强度)、点光源面板(`添加点光源` / `清空点光源` / 每行:启用 + 名称 + 颜色 + 强度 + 半径 + x/y/z + `删除`)、`画光源位置`(把启用点光画成画面上的小圆点)、`双面受光`(背面是否受光)、`恢复默认光照`、`#lightStatus` 状态行(模式 + `Light.summary()`)。见下节。
 - 新增(2026-11-27-12-24-30):**贴图细分**选择器 `1/2/3/4`(默认 2):`Loader.subdivideModel` 把每个三角按重心网格细分成 `level²` 个小三角(位置与 UV 线性插值),小三角 UV 跨度小 → 逐面取色的分辨率提高 `level²` 倍;面色改为**三角重心 UV 的双线性采样**(全透明像素权重 0)。实测 Fox 取色种类 level1→4 = 4→13→40→78,帧率 60→55~60→44→26;同姿态(level4)腿部/耳部出现连续渐变,接近标准渲染观感(对比图见 verify/2026-11-27-12-24-30)。无 UV 的 obj 模型不会被细分;`rebuildModel()` 用原始模型按当前档位重建。
 - 新增(2026-11-27-11-43-17):**贴图着色**开关(默认开)与**模型颜色**选择器(默认关)。面色优先级:**贴图逐面采样 > GLB 材质 baseColorFactor > 模型颜色(只覆盖无材质色的面) > 引擎默认 `#999`**。`Loader.parseGlb` 新增解析 `TEXCOORD_0`(`model.uvs`)、`faceTex`、`textures`(内嵌 PNG 字节);页面用 `new Blob` + `createImageBitmap`(回退 `Image`)解码一次并缓存整块 `getImageData`,每个三角取 3 个 UV 最近像素的平均色(glTF UV 原点左上)。实测 Fox.glb → 32 种毛色(主色 `rgb(219,135,41)`),cube.glb 的 `#3399e6` 不会被模型颜色覆盖;逐面 3 像素平均是近似(块状),不是纹理映射(引擎无 UV 插值)。
@@ -80,6 +81,19 @@ E.render();
 - 效果实测:无点光(环境+方向)基线左右半区亮度 340/283;点光在左 (-150,0,-60,强度2,半径80) → 426/340(左更亮);移到右 → 403/373(右更亮、左回落);标记像素 开 95 → 关 51(差 44 = 标记点);切回经典亮度 441~443 与旧版一致;cow.obj(无 UV,基色 `#999`)与 cube 同样被逐面着色。
 - 局限(如实记录):逐面纯色着色(每面一个色),不是逐像素光照/法线插值;面数越多开销越大。真逐像素纹理映射需改 `renderer.js`(未授权)。
 - 验证:`tests/2026-11-27-13-45-00_cc/`(4 轮:Node 数学 + 浏览器着色/标记/fps + UI 增删与恢复 + class 改写后复验),导出图在 `verify/2026-11-27-13-45-00/`。
+
+## 白色平台与点光源阴影(light.js + 页面,2026-11-27-14-30-00 新增)
+
+- 平台:页面一个 `Tobject`(`platObj`,位置 `(0, platY, 0)`,y 正方向为下,默认 `platY = 170` 在模型下方)+ `(n+1)²` 网格的 4 点 `Tsurface`(renderer 单色多边形),基色 `platColor`(默认 `#ffffff`)走 `recordBase` → 光照模式逐面着色,经典模式整块单色。显隐 = 注册表增删 `platObj.UUID` 键(引擎无需改动)。
+- 阴影(逐面射线遮挡,无 z-buffer 的近似):受光面中心向每个点光源打射线,若被遮挡体三角先挡住 → 该光源贡献 0;若所有启用点光都被遮 → 环境光 + 方向光贡献乘 `(1 - dark)`(阴影浓度,默认 0.65)。方向光可选同样遮挡(`dirShadow`,射线长 20000 的无限方向)。射线-三角用 Möller–Truembert(`Q = T × E1`),逐三角 AABB 预拒绝(用 `tris.length - 9` 取当前三角),`rayHit` 开头 `prep()`(脏标记才重建遮挡体)。
+- 遮挡体 = **未细分的原始模型** 的 shadow proxy(`Loader.toTobject(lastBase)` 后立刻注销注册 → 只当几何用、不渲染),每帧 `syncShadowProxy()` 把 `modelObj.transform` 的 scale/euler/position 复制过去,`shadowProxy.selfOf = modelObj`;`#blockerBudget` = `maxFaces` 跨步抽样(`stride = ceil(n / budget)`,Fox 576 面预算 500 → 288 三角),避免把细分出的 2304/5184/9216 面全部参与测试。
+- 自遮挡处理:受光对象不能是自己的遮挡体(`shadeObject` 把 `robj` 作为 `skip`,proxy 的 `selfOf` 也跳过)且遮挡体离受光面 `< selfSkip = 8` 世界单位不计 —— 否则封闭网格的相邻三角会把模型整体遮黑(实测 Fox 有 381 个 `t < 1` 命中)。
+- `Light` 新方法:`setShadow({on,dark,dirShadow,maxFaces,selfSkip})`、`setBlockers(list)`、`factorsAtShadow`、`shadowStats()`(`{faces,blocked,tri,on,dark}`)、`summary()` 追加『阴影开/关 浓度X』。
+- 实测:顶部白点光(强度1.5,半径600,y=-300)→ 24×24 平台暗区 90 格(暗色 `rgb(31,31,31)` = 255×0.35×(1-0.65),画布像素确认),暗区中心在模型正下方;光源 x=-150 → 204 格、x=+150 → 179 格(暗区随光源移动);模型缩放 ×2 → 287 格;模型平移 ±120、自转 45°/135°(proxy 欧拉逐位同步)→ 暗区 270/276 格;`#shadowOn` 关 → 0 暗格(全 576 格亮);`#shadowDark` 0.9 → 179 格 `rgb(9,9,9)`;网格 8/24/48 → 64/576/2304 格;预算 500 → 288 三角;卸载模型 → 暗区与陈旧色清除,重载恢复 90。
+- 开销(10 次 `render()` 均值):Fox 细分2 基线 19.8 ms/帧 → +平台 grid24 阴影 28.7~30.1 ms/帧;grid8 21.6;Fox 细分1 12.7;cow(5804 面)88.8~104.5 ms;beast(64618 面)1075~1095 ms(瓶颈是逐面 fill,不是阴影)。建议大模型:`#texLevel 1` + `#platGrid 24` + `#blockerBudget 500`。
+- 经典模式不变:平台基色 × 光照色整块单色(蓝平台 → `rgb(51,102,255)`),阴影不参与;Fox 逐面 13 色与旧版一致。
+- 局限:逐面纯色阴影(一格一个色,不是逐像素阴影图);跨步抽样三角可能漏光(小孔);`selfSkip` 使贴近平台的遮挡体不计(遮挡体搁在平台上时阴影泄漏);被照对象不会给自己投影(模型无自阴影,只有 N·L 明暗)。
+- 验证:`tests/2026-11-27-14-30-00_cc/`(3 轮:Node 19 项数学 + 浏览器像素暗区 + UI/性能/经典兼容),导出图 22 张在 `verify/2026-11-27-14-30-00/`。
 
 ## Verification harness(Node,无浏览器)
 
