@@ -52,3 +52,11 @@
 - 轮 1 PASS:真实左键拖拽 modelEuler +>25,右键拖拽 modelPos [0,0]→[50,0],bbox 右边界 462→491,cube 冻结;轮 2 PASS:模型自转 40°/s+20°/s,关闭冻结,缩放 1.331 时角度保持,卸载后 cube 继续自转;轮 3 PASS:activeName cube→cow.obj→Fox.glb→cube,引擎 diff 空,fetch 0;console 全程 0。
 - 工具限制如实记录:`dsh_browser_drag` 无 button 参数(右键拖拽需合成事件);mousemove 必须派到 canvas(页面监听器在 `E.cas`,派到 document 无效)。
 - 共享状态:角度/位置模型与 cube 共用,切换后延续(README 已记)。详见 tests/2026-11-26-22-04-47_cc/。
+## 2026-11-27-11-58-00 — GLB 色彩增强(模型颜色 + 贴图逐面采样),3 verification rounds
+
+- 答复:GLB 色彩只支持材质 baseColorFactor(单色),贴图原本不解析;`cube.glb` 有 baseColorFactor(画布实测 `rgb(51,153,230)`),`Fox.glb` 只有 baseColorTexture → 落默认 `#999`。
+- 实施:Loader 解析 `TEXCOORD_0` → `model.uvs`/`faceTex`/`textures`(bytes),并加 `tobj.faceIndex` 对齐 surface↔face;页面用 `new Blob` + `createImageBitmap`(回退 `Image`)解码一次缓存整块 `getImageData`,每面取 3 个 UV 最近像素平均;面色优先级 **贴图 > baseColorFactor > 模型颜色(开关) > 默认 `#999`**。
+- 轮 1 PASS:Fox `uvs 1728`/`faceTex [0]`/贴图 26764 B 合法 PNG;cube.glb 无贴图保 `#3399e6`;`faceIndex` 恒等。关键修正:TextureInfo 字段是 `index`。
+- 轮 2 PASS:Fox 32 种毛色、主色 `rgb(219,135,41)`,开关回 `#999` 再用缓存;导出 `verify/2026-11-27-11-43-17/fox_textured.png` 肉眼可见橙狐;console 0。
+- 轮 3 PASS:cow `#999`→`#ff0000`、cube.glb 保蓝不被覆盖、Fox 贴图优先(状态行 已着色面576)、Fox 关贴图变红;fps 56~61;引擎 diff 空、页面 `fetch(` 0。
+- 局限:逐面 3 像素平均是近似(块状),非纹理映射;UV 原点左上采样经导出图验证。详见 tests/2026-11-27-11-43-17_cc/。

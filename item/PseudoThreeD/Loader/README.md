@@ -28,6 +28,15 @@
 - 因此预置模型由 `samples/make_preset_data.js` 生成 `models/<name>.data.js`:`window.__PTD_PRESET[name] = {encoding:'text'|'b64', data:<string>}`(文本 JSON.stringify 转义,GLB base64);页面 `loadPreset()` 注入脚本后读注册表(`b64` → `atob` → `Uint8Array` → `parseGlb`)。
 - 现有产物(工作区内):`cow.obj.data.js` 189005 B、`beast.obj.data.js` 3433276 B、`Fox.glb.data.js` 217240 B、`cube.obj.data.js` 563 B、`cube.glb.data.js` 1445 B;源模型改动后重跑 `node item/PseudoThreeD/Loader/samples/make_preset_data.js` 重新生成。
 - 本地文件选择(`input[type=file]` + `FileReader`)不受 fetch 限制,file:// 与 http:// 都可用。
+## GLB 色彩与贴图(2026-11-27-11-43-17)
+
+- `parseGlb` 现在解析:每个 primitive 的 `TEXCOORD_0` → `model.uvs`(与 `points` 平行,每顶点一组 `{x,y}`,缺失记 null);材质基础色贴图 → `model.faceTex`(面 → 纹理序号,去重)与 `model.textures`(`{name,mime,bytes}`,GLB 内嵌贴图从 `images[].bufferView` 取字节)。
+- 注意 glTF 的 `baseColorTexture` 是 TextureInfo,字段是 **`index`**(不是 `texture`);代码 `index` 优先、兼容 `texture`。
+- `toTobject` 记录 `tobj.faceIndex`(surface 序号 → `model.faces` 序号),供页面在 `maxTriangles`/非法面跳过时仍能对齐面色。
+- 面色优先级(页面实现):**贴图逐面采样 > `baseColorFactor` > 页面『模型颜色』(开关开时只覆盖 `faceColors` 为 null 的面) > 引擎默认 `#999`**。
+- 页面解码:`new Blob([bytes])` + `createImageBitmap`(回退 `blob:` URL + `Image`),解码一次缓存整块 `getImageData`;每面取 3 个 UV 的最近像素平均(`x=round(u*w-0.5)`,`y=round(v*h-0.5)`,glTF UV 原点左上),全透明像素跳过。不用 fetch/XHR,file:// 可用。
+- 实测:Fox.glb(1024×1024 贴图)576 面 → 32 种毛色,画布主色 `rgb(219,135,41)`;cube.glb(只有 baseColorFactor)保持 `#3399e6` 不被『模型颜色』覆盖。
+- 局限:逐面 3 像素平均是**近似着色(块状)**,不是纹理映射(引擎是 Canvas2D painter,无 UV 插值);外部 `uri` 贴图(非内嵌)不解析。
 ## 不支持(本阶段明确范围)
 
 - 贴图(纹理)、蒙皮/skinning、动画(播放)、morph target、稀疏 accessor、正交相机;面为平面着色(flat),光照沿用页面的逐通道乘。

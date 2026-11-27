@@ -1,66 +1,106 @@
-# tree — item/PseudoThreeD(non-.gitignore files)
+# tree — PseudoThreeD engine
 
-生成时间:2026-11-26-22-16-30(本次重建:新增 records/2026-11-26-22-04-47.md、tests/2026-11-26-22-04-47_cc/;此前 21-52-00 新增 21-38-11 批次,21-38-00 新增 make_preset_data.js + models/*.data.js)
+<!-- 重建时间:2026-11-27-12-07-00(新增 tests/2026-11-27-11-43-17_cc、verify/2026-11-27-11-43-17、ai_buckup/progress.md_2026-11-27-11-59-00;glbLoader.js 与页面已更新) -->
 
-```
-item/PseudoThreeD/
-|-- core.js            引擎 core(namespace,constants,init,clear,registries)
-|-- math.js            vector3/vector2/Euler/Quaternion
-|-- objects.js         Tobject/Tline/Tsurface/cubeTobject
-|-- renderer.js        transform chain,projection,painter draw,camera
-|-- harness.js         Node verification harness(stub lt_code)
-|-- README.md
-|-- progress.md
-|-- tree.md
-|-- todo.md
-|-- need_user.md       Q1(已解决,status=done,已归档)
-|-- Loader/            模型加载器(只支持 .obj/.glb,产出 Tobject)
-|   |-- README.md      Loader API、范围、file:// 兼容说明
-|   |-- objLoader.js   .obj 解析 + Loader.* 挂载(120 行)
-|   |-- glbLoader.js   GLB 解析 + toTobject + load/loadObjUrl/loadGlbUrl(463 行)
-|   |-- models/        模型源文件(页面预置)+ 预置数据
-|   |   |-- cow.obj    2903 顶点 / 5804 三角(180177 B)
-|   |   |-- cow.obj.data.js      预置注册表(189005 B)
-|   |   |-- beast.obj  32311 顶点 / 32364 面 → 64618 三角(3334529 B)
-|   |   |-- beast.obj.data.js    预置注册表(3433276 B)
-|   |   |-- Fox.glb    GLB v2,26 节点 / 1728 顶点 / 576 三角(162852 B)
-|   |   |-- Fox.glb.data.js      预置注册表 base64(217240 B)
-|   |   |-- cube.obj.data.js     预置注册表(563 B,源在 samples/)
-|   |   +-- cube.glb.data.js     预置注册表 base64(1445 B,源在 samples/)
-|   +-- samples/
-|       |-- cube.obj   8 顶点 / 6 面 → 12 三角(433 B)
-|       |-- pyramid.obj 5 顶点 / 5 面 → 6 三角(337 B)
-|       |-- cube.glb   1004 B(材质基色 #3399e6)
-|       |-- make_cube_glb.js     生成 cube.glb
-|       +-- make_preset_data.js  生成 models/*.data.js(供 file:// 下的 <script> 注入)
-|-- records/
-|   |-- 2026-10-19-17-23-26.md
-|   |-- 2026-11-26-17-38-26.md
-|   |-- 2026-11-26-17-54-43.md
-|   |-- 2026-11-26-18-58-15.md
-|   |-- 2026-11-26-19-41-54.md
-|   |-- 2026-11-26-21-22-58.md
-|   |-- 2026-11-26-21-38-11.md
-|   +-- 2026-11-26-22-04-47.md
-+-- tests/
-    |-- opinion.md     cumulative(append-only)
-    |-- 2026-10-19-17-23-26_cc/
-    |-- 2026-11-26-17-38-26_cc/
-    |-- 2026-11-26-17-54-43_cc/
-    |-- 2026-11-26-18-58-15_cc/
-    |-- 2026-11-26-19-41-54_cc/
-    |-- 2026-11-26-21-22-58_cc/  file:// 修复 3 轮
-    |-- 2026-11-26-21-38-11_cc/  隐藏cube+滚轮缩放+参考线 3 轮
-    +-- 2026-11-26-22-04-47_cc/  鼠标/自转作用激活对象 3 轮
-+-- verify/
+```text
++-- PseudoThreeD/
+  +-- Loader/
+    +-- README.md (5253 B)
+    +-- glbLoader.js (22182 B)
+    +-- models/
+      +-- Fox.glb (162852 B)
+      +-- Fox.glb.data.js (217240 B)
+      +-- beast.obj (3334529 B)
+      +-- beast.obj.data.js (3433276 B)
+      +-- cow.obj (180177 B)
+      +-- cow.obj.data.js (189005 B)
+      +-- cube.glb.data.js (1445 B)
+      +-- cube.obj.data.js (563 B)
+    +-- objLoader.js (4768 B)
+    +-- samples/
+      +-- cube.glb (1004 B)
+      +-- cube.obj (433 B)
+      +-- make_cube_glb.js (3334 B)
+      +-- make_preset_data.js (1703 B)
+      +-- pyramid.obj (337 B)
+  +-- README.md (11369 B)
+  +-- ai_buckup/
+    +-- progress.md_2026-11-27-11-59-00.md (17406 B)
+  +-- core.js (6905 B)
+  +-- harness.js (10917 B)
+  +-- math.js (17509 B)
+  +-- need_user.md (1272 B)
+  +-- objects.js (14039 B)
+  +-- progress.md (8604 B)
+  +-- records/
+    +-- 2026-10-19-17-23-26.md (2271 B)
+    +-- 2026-11-26-17-38-26.md (1565 B)
+    +-- 2026-11-26-17-54-43.md (1838 B)
+    +-- 2026-11-26-18-58-15.md (2364 B)
+    +-- 2026-11-26-19-41-54.md (4780 B)
+    +-- 2026-11-26-21-22-58.md (3713 B)
+    +-- 2026-11-26-21-38-11.md (4006 B)
+    +-- 2026-11-26-22-04-47.md (3590 B)
+    +-- 2026-11-27-11-43-17.md (4669 B)
+  +-- renderer.js (10187 B)
+  +-- tests/
+    +-- 2026-10-19-17-23-26_cc/
+      +-- opinion.md (611 B)
+      +-- record_1.md (555 B)
+      +-- record_2.md (513 B)
+      +-- record_3.md (710 B)
+    +-- 2026-11-26-17-38-26_cc/
+      +-- opinion.md (604 B)
+      +-- record_1.md (643 B)
+      +-- record_2.md (583 B)
+      +-- record_3.md (1102 B)
+    +-- 2026-11-26-17-54-43_cc/
+      +-- opinion.md (891 B)
+      +-- record_1.md (990 B)
+      +-- record_2.md (887 B)
+      +-- record_3.md (1042 B)
+    +-- 2026-11-26-18-58-15_cc/
+      +-- opinion.md (866 B)
+      +-- record_1.md (1364 B)
+      +-- record_2.md (839 B)
+      +-- record_3.md (1203 B)
+    +-- 2026-11-26-19-41-54_cc/
+      +-- opinion.md (1225 B)
+      +-- record_1.md (814 B)
+      +-- record_2.md (1222 B)
+      +-- record_3.md (1723 B)
+    +-- 2026-11-26-21-22-58_cc/
+      +-- opinion.md (863 B)
+      +-- record_1.md (1160 B)
+      +-- record_2.md (846 B)
+      +-- record_3.md (1018 B)
+    +-- 2026-11-26-21-38-11_cc/
+      +-- opinion.md (959 B)
+      +-- record_1.md (1122 B)
+      +-- record_2.md (1195 B)
+      +-- record_3.md (868 B)
+    +-- 2026-11-26-22-04-47_cc/
+      +-- opinion.md (1140 B)
+      +-- record_1.md (1353 B)
+      +-- record_2.md (1022 B)
+      +-- record_3.md (990 B)
+    +-- 2026-11-27-11-43-17_cc/
+      +-- opinion.md (1126 B)
+      +-- record_1.md (1247 B)
+      +-- record_2.md (1091 B)
+      +-- record_3.md (1340 B)
+    +-- opinion.md (7770 B)
+  +-- todo.md (5130 B)
+  +-- tree.md (3633 B)
+  +-- verify/
     +-- 2026-11-26-19-41-54/
-        |-- README.md  产物规则(只写工作区内)+ 归档说明
-        |-- page_final.png(画布导出)
-        +-- page_fox.png(画布导出)
+      +-- README.md (861 B)
+      +-- page_final.png (18012 B)
+      +-- page_fox.png (18132 B)
+    +-- 2026-11-27-11-43-17/
+      +-- README.md (477 B)
+      +-- fox_textured.png (25591 B)
 ```
 
-每个 `tests/时间_cc/` 目录含 record_1.md、record_2.md、record_3.md、opinion.md(为省版面此处只列批次目录)。
-
-外部 referenced(read-only,not part of module):../../lt_code.js,../pseudoThreeD.js(reference),testPage/PseudoThreeD.html(reference usage),testPage/PseudoThreeD_AI.html(本模块 demo 页面,引用 ../lt_code.js + ../item/PseudoThreeD/{core,math,objects,renderer}.js + ../item/PseudoThreeD/Loader/{objLoader,glbLoader}.js + Loader/models/*.data.js)。
-
-外部 moved out(2026-11-26-17-38-26):原 item\PseudoThreeD\demo.html → testPage\PseudoThreeD_AI.html(不在本文件夹;后续需求:17-54-43 cube 居中 + 光照/背景 UI,18-58-15 FPS 开关 + 旋转模式 + 鼠标操作,19-41-54 rAF 性能 + 模型加载 UI,21-22-58 file:// 预置模型改 script 注入)。
+- 非 .gitignore 文件全部列出(工作区根 testPage/PseudoThreeD_AI.html 在页外,见 README.md 使用章节)。
+- 引擎 4 文件 (core/math/objects/renderer) 未改动;Loader/glbLoader.js 新增 UV/贴图解析。

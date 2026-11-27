@@ -42,3 +42,8 @@
     - [x] activeObj() + applyPose() 改写激活对象(实测模型 euler +>25、pos +50、自转 40°/s+20°/s)
     - [x] UI 标签 + 状态行作用目标(鼠标旋转→cow.obj),README 已更新
     - [x] 3 轮验证全 PASS(真实拖拽/自转/卸载回 cube/缩放共存)+ 本地 commit(hash 见 progress.md)
+- [x] 2026-11-27-11-43-17 GLB 色彩增强:①模型颜色选择器(只覆盖无材质色的面)②贴图近似着色(TEXCOORD_0 + BIN 内 PNG 逐面采样)(→ records/2026-11-27-11-43-17.md)
+    - [x] glbLoader 解析 TEXCOORD_0 → model.uvs(1728)/faceTex([0])/textures(26764 B PNG) + tobj.faceIndex(恒等对齐);修正 TextureInfo.index
+    - [x] 页面 #modelColor + #modelColorOn(只覆盖无材质色面;实测 cow 红、cube.glb 保 #3399e6)
+    - [x] 页面贴图解码(Blob+createImageBitmap 回退 Image,缓存 1024×1024)+ 逐面 3 UV 平均;优先级 贴图 > baseColor > 模型色 > 默认(3 项全实测)
+    - [x] 3 轮验证全 PASS(Node 解析 / Fox 32 毛色 + 导出图 / 优先级与 fps 56~61)+ 文档 + 本地 commit(hash 见 progress.md)
