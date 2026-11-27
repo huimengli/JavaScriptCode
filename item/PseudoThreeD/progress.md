@@ -51,3 +51,12 @@
 | 2026-11-27-14-20-30 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): 记录光源模块提交 hash,README 光源章节,tree 重建,4 轮测试与导出图 | 未 push(local only) |
 | 2026-11-27-16-30-00 | future/AI_PseudoThreeD | ce0c2f0c2072df09683ce87281e1f9ebd9aea5df | feat(AI): light.js 增加点光源阴影射线遮挡,演示页新增白色平台接受阴影 | 未 push(local only) |
 | 2026-11-27-16-31-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): 记录阴影提交 hash,README 平台阴影章节,tree 重建,3 轮测试与 22 张导出图 | 未 push(local only) |
+
+## 2026-11-27-17-53-16 — 新建阴影算法线路对比测试文件夹(3 轮全 PASS)
+
+- 用户:「新建一个测试文件夹,用于测试不同线路」。落地为 `tests/2026-11-27-17-53-16_cc/`(10 文件):`common.js`(无浏览器桩:桩 `document/window/lt_code`,`vm` 加载引擎 4 文件 + `light.js` + Loader;`scene/platform/extractWorld/syncProxy/lights/darkSet`)+ `route_ray.js`(A 现行射线法)+ `route_csm.js`(B 立方体阴影图,6 面 R×R `Float64Array`)+ `route_cam.js`(C 单面针孔相机,fov 可调)+ `run_all.js`(`node run_all.js 1|2|3 [场景]`)。
+- 轮 1:基线每帧 ms A 9.37/46.82/244.34(Fox/cow/beast budget2000)对比 B 1.56/4.06/33.53(R64)、C 5.48/18.97/56.64(R128)。
+- 轮 2:R 与 bias 几乎不改质量(Fox 重合恒 68/112,beast 108~112/432);fov 越宽越差(fov3 → Fox 54/112);受光面数对 A 乘性、B/C 近平坦:beast grid48 A 1080 ms vs B 44 ms(24.6×)。
+- 轮 3:灯数 1→3,beast A 264→513 ms,B 35→56 ms;缩放 ×2、自转 45°(proxy 同步)三条线路暗格都变(A 370,B 62,C 60)。
+- 结论:CSM(用户的『全向相机』想法)在耗时上赢 10~25×,尤其三角多、受光面多;质量受量化限制(结构性漏判,提高 R 不改善)且需 bias;射线法精确、小场景更划算、零内存。详见 tests/2026-11-27-17-53-16_cc/opinion.md。
+- 引擎 4 文件与 `lt_code.js` 未改;tree 重建(149 文件),tests/opinion.md 累积(108 行)。

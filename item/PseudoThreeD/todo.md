@@ -66,3 +66,7 @@
     - [x] 页面新增白色平台 Tobject(网格方格,4 点 Tsurface,白色基色)+ `#platOn` `#platGrid` `#platSize` `#platY` `#platColor` `#shadowOn` `#shadowDark` `#blockerBudget` + 阴影状态行;遮挡体用未细分原始模型的 shadow proxy,每帧同步 modelObj transform
     - [x] 3 轮验证(Node 射线遮挡数学 / 浏览器阴影可见+随光源移动 / UI 交互与 fps)+ 文档(README、tree)+ 本地 commit(中文)
     - [x] 阴影数学 Node 19 项 PASS;浏览器暗区 90→204/179(光源左/右)、模型 ×2 → 287、自转 45°/135° → 270/276、卸载清除暗区;UI 8/24/48 网格、预算 500→288 三角、浓度 0.9 → rgb(9,9,9);经典模式与 console 0;2 条本地 commit(中文,hash 见 progress.md)
+- [x] 2026-11-27-17-53-16 新建测试文件夹,用于测试不同阴影算法线路(→ records/2026-11-27-17-53-16.md)
+    - [x] 目录 tests/2026-11-27-17-53-16_cc/:common.js(无浏览器桩)+ route_ray.js(射线法)+ route_csm.js(立方体阴影图)+ route_cam.js(单面相机)+ run_all.js(3 轮驱动)
+    - [x] 轮1 基线(Fox/cow/beast 单光)、轮2 参数扫描(R/bias/fov/网格)、轮3 多光与变换(1/2/3 光、缩放×2、自转 45°)
+    - [x] record_1..3.md + 批次 opinion.md + tests/opinion.md 累积 + 文件夹 README + tree 重建 + 本地 commit(中文)
