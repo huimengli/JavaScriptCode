@@ -70,3 +70,4 @@
 - **真 bug(页面,非桩)**:新建目录/上传的文件没接 `__parent` → `pathOf()` 在 layout 里每帧抛 `TypeError`(浏览器同样炸)。修法:创建时 `nd.__parent = cur`;断言加「父链已接」(round2 第 17/19 项)。教训:树形 mock 的每个创建入口都要维护父链。
 - 取证方式(遵守 todo 第 80 行截图规则):1 张局部小图(400x231,5105B)定版式,其余用 `getImageData` 区域像素、`document.title` 状态文本、pick 结果、console/网络计数 —— 全文本/数值证据,无视觉隧道压力。`dsh_browser_state` 需显式传 `{}`,JS 片段必须是表达式(IIFE),`global` 在浏览器不存在(用裸名 `cur`/`msg`)。临时静态服务器 8844 与 `ai_buckup/serve3.js` 用后删除。
 | 2026-11-28-14-25-29 | future/AI_PseudoThreeD | 11e81d9b67006d0de46f3be413fca5e8e6f69fb7 | feat(AI): keliit_ai.html 用 PTD 全画布复刻个人网盘文件管理页(新增 fillTextAt 与 Dom3D,3 轮全 PASS) | 未 push |
+| 2026-11-28-14-25-29 | future/AI_PseudoThreeD | 900980b283137125b5732b0502b4c1541920ce4e | docs(AI): 记录 keliit_ai 批次提交 hash,progress 会话摘要与 Git 表更新 | 未 push |
