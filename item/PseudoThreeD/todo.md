@@ -76,3 +76,10 @@
     - [x] 批次 C:renderer.js shadowMask 逐像素阴影遮罩(灯→接收面投影 + 平面凸轮廓 S-H 裁剪 + taps 网格抖动 PCF)+ 页面 #pixShadow #pcfTaps #maskBudget,3 轮(10+3 检查错 / 14 PASS / 12 项全 PASS,逐点 144/144 == 射线法),中文 commit(hash 见 progress.md)
     - [ ] 重标 tests/2026-11-27-17-53-16_cc 真值基准(射线法带偏),tests/opinion.md 累积 + tree 重建 + progress.md 记录 hash
 - [ ] 2026-11-27-22-38-06 网页 DOM 3D 化(Dom3D):design.md v1.0 先行;S0 可行性快照(不改引擎)→ S1 静态渲染 → S2 拾取交互 → S3 增量 → S4 CSS 语义 → S5 逐像素文字(→ records/2026-11-27-22-38-06.md)
+- [x] 2026-11-28-13-28-00 `testPage/keliit_ai.html`:复刻 www.keliit.top/file/ 的个人网盘文件管理界面,**body 只含一个 canvas**,用 PTD 引擎渲染(quad 面片 + 屏幕空间 fillText + 拾取),页内 mock 目录树支持进入/后退/新建/上传/删除,3 轮验证(→ records/2026-11-28-13-28-00.md)
+    - [x] 引擎新增 `PTD.fillTextAt`(renderer 尾部,投屏点 + k 缩字号 + measureText 换行叠加,零侵入)—— 文字方案 A 落地
+    - [x] 新模块 `item/PseudoThreeD/dom3d/dom3d.js`(`Dom3D` class:rect 列表 → 一面 + 文字叠加 + bbox 拾取 + hover 换 s.c)+ `dom3d/README.md`
+    - [x] 3 轮全 PASS:Node 引擎 10 项(面数/投屏/顺序/颜色/文字/拾取/状态)+ Node 布局+状态机 25 项(照 file.css 实测值)+ 浏览器单 canvas/像素普查/pick 20/点击状态机/0.26ms 帧耗时(1 张 400x231 局部图,遵守截图规则)
+    - [x] 深度方向定案:正 z 表远(面板 120/容器 90/块·行·表头 60/按钮·状态 30),负 z 会投出画布(实测溢出 17px)
+    - [x] record_1..3.md + 批次 opinion.md + tests/opinion.md 累积 + README 新节 + design.md v1.1 §14/§15 + tree 重建 + 本地 commit(hash 见 progress.md)
+- [ ] 规则(2026-11-28-13-28-00,长期适用):截图工具允许使用,但**尽量少用且只用局部截图**(小区域、低分辨率、限宽),避免隧道崩溃;像素统计断言优先用 `getImageData` 数值。适用于所有浏览器验证轮 (→ records/2026-11-28-13-28-00.md)

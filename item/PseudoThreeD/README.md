@@ -9,6 +9,7 @@
 
 ```
 core.js -> math.js -> objects.js -> renderer.js -> light.js
+(可选)dom3d/dom3d.js   —— 需要「网页版式 -> 逐面画面」时再加载(见下节 keliit_ai)
 ```
 
 每个文件自-guard(`if (!lt_code.PseudoThreeD)`);跨文件引用解析后调用时间。namespace:`lt_code.PseudoThreeD`(大写 P,与参考小写 `lt_code.pseudoThreeD` 不同时 namespace,case-sensitive 时 no conflict)。
@@ -24,7 +25,8 @@ model/camera hierarchy transform(parent chain)-> view transform -> depth attenua
 | core.js | `init(w,h,df,dof)` `clear` `message` `setProjection` `setAxisPos` `setCullBackface` `newUUID` `getAccuracy` `DEFAULT` `axisPos` |
 | math.js | `vector3`(rotZ/rotX/rotY/rotate/getAngle/toVector2...)`vector2` `Euler`(setFromQuaternion)`Quaternion`(FromEuler/FromAxisAngle/rotateVector/multiplyQuaternions/slerp...) |
 | objects.js | `Tobject` `Tline` `Tsurface` `cubeTobject`(8点,12线,6面) |
-| renderer.js | `render(list,w,c,r)` `draw` `drawPoint` `drawLine` `setCamera(pos,euler)` `worldOf` `viewOf` |
+| renderer.js | `render(list,w,c,r)` `draw` `drawPoint` `drawLine` `setCamera(pos,euler)` `worldOf` `viewOf` `fillTextAt(text,x,y,z,opts)`(2026-11-28 新增:投屏点叠加文字,`opts {size,color,maxW,align,lineH}`,字号 = size x `depthScale(z)`,`maxW` 按 `measureText` 贪心换行;画在面之后,不参与 painter 排序) |
+| dom3d/dom3d.js | `Dom3D` class:`reset()` `rect(rec)` `build()` `render()` `screenRect(r)` `pick(mx,my,tol)` `setHover(id)` `stat`(见 keliit_ai 节) |
 | light.js | `Light` class(见下节光源与阴影):`setAmbient` `setDir` `addPoint` `remove` `clear` `setShadow` `setBlockers` `factorsAt` `factorsAtShadow` `shade` `faceGeom` `shadeObject` `applyScene` `shadowStats` `markers` `summary` `reset` |
 
 ## 使用
@@ -109,6 +111,16 @@ E.render();
   - 硬证据:平台 12x12 网格 144 点逐点比较 —— **遮罩覆盖 == light.js 射线法被挡 144/144(无系统偏差)**;fill 数 = 三角数 x taps(页面 576/5184/9216 对应 taps1/9/16 严格相等);边缘点 9 灯位中 6 个覆盖(半影)。
   - 画布像素(页面,Fox + 顶上白光):中心 (0,170,0) 关遮罩 30,30,30 -> 开 0,0,0;平台角 (240,170,240) 保持 255(轮廓裁剪不越界);灰阶数 74 -> 195(taps1) -> 247(taps9),白像素 29591 -> 27540 -> 26591(半影外扩);关遮罩完全回基线(可逆)。每帧:遮罩关 21 ms,taps1 20 ms,taps9 24 ms,taps16+b2000 31 ms(比逐面 fill 便宜)。
   - 坑:远平面点 z>DOF(900)时 `depthScale` 为负、投屏翻面 -> **必须先在世界的平面(x,z)裁剪,再投屏**;只支持凸接收轮廓;多灯需逐灯叠加。
+## keliit_ai.html(全画布复刻个人网盘文件管理页,2026-11-28-13-28-00 新增)
+
+- 页面:`testPage/keliit_ai.html`(界面来源 `www.keliit.top/file/`,版式照 `file.css` 实测值)。**body 只有 1 个 canvas** —— 引擎 `init` 自己把 canvas 挂进 body(`id PseudoThreeDEngine`,800x600),页面 body 为空、脚本在 head、无 DOM UI(实测 `bodyChildren 1, divs 0, buttons 0, inputs 0`);所有面板/按钮/文字/状态行都由 `Dom3D` + `fillTextAt` 画在画布上,状态文本另镜像到 `document.title`(取证用)。
+- 坐标映射:设计稿 `1200x900`(= 100vw x 100vh 的实测布局)→ 画布 800x600;世界坐标 `world(px,py,z) = vector3(px-600, py-450, z)`,相机 (0,0,-300),`k(z) = 1-(z+300)/900`。**深度取正 z(正=远)**:面板 120 / 容器 90 / 块·行·表头 60 / 按钮·状态 30 —— 前层 k=0.633 正好铺满画布,后层内缩(k 0.533~0.6),画布透明区透出页面背景 `#2b3a55`(覆盖率 74.6%)。**负 z 会让前层 k>2/3 投出画布(实测溢出 17px)**,这是本模块的深度方向约定(见 tests 意见)。
+- 数据:页面内置 mock 目录树(`root → admin(图片.file 234766 / 笔记.file / 文档/报告.file) + readme.file + 音乐.file`),交互全部本地:进入 / 后退 / 新建目录 / 上传(随机大小 + 真实时间戳) / 删除 / 选中高亮(行色变浅、hover 色变 `rgba(255,240,150,0.85)`);行封顶 13(showBox `calc(100vh-203)`=697 / 行 50)。每帧 `layout()`(rect 列表重建)+ `render()`(面 + 文字),实测 **0.26 ms/帧(45 面 / 35 行文字)**。
+- 拾取:`Dom3D.pick(mx,my)` = 画布坐标 → 投屏轴对齐 bbox + 0.5px 容差 + 前层优先(z 升序),面板 `pickable:false` 使非交互区返回 null;实测 20/20 命中(按钮/目录块/行单元/下载删除),真实点击派发后状态机逐条正确(后退@root「已在根目录」、进入 root/admin、新建 新目录N、上传 上传N.file(大小)、删除)。
+- 边界(如实):无裁剪(超宽单词溢出矩形)、无滚动、下载只改状态行、头像区为色块(占位),字体固定 sans-serif。
+- **截图规则(2026-11-28-13-28-00 写入 todo 第 80 行)**:允许截图,但尽量少量 + 局部(`maxWidth <= 400`);优先 `getImageData` 数值、`document.title` 文本、pick 结果、console/网络计数。本轮取证:**1 张** 400x231 JPEG(5105B),其余全部文本/数值。
+- 验证:`tests/2026-11-28-13-28-00_cc/`(3 轮:Node 引擎 10 项 + Node 布局/状态机 25 项 + 浏览器单 canvas/像素/拾取/交互/帧耗时,全 PASS);模块文档 `dom3d/README.md`;设计 §14(design.md v1.1)。
+
 ## Verification harness(Node,无浏览器)
 
 `harness.js` stubs `lt_code` + fake canvas ctx(record ops),loads 引擎 4 文件时 `vm.runInThisContext`(never executes lt_code.js),runs 3 rounds:

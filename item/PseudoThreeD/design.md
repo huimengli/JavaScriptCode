@@ -1,8 +1,10 @@
 # design — 网页 DOM 3D 化(Dom3D)
 
-版本 **v1.0** | 更新时间 **2026-11-27-22-38-06** | 关联需求 [records/2026-11-27-22-38-06.md](records/2026-11-27-22-38-06.md) | 待办 todo.md 第 78 行
+> 已归档旧版:v1.0 → `ai_buckup/design.md_2026-11-28-13-28-00.md`
 
-## 0. 一句话
+版本 **v1.1** | 更新时间 **2026-11-28-13-28-00** | 关联需求 [records/2026-11-27-22-38-06.md](records/2026-11-27-22-38-06.md)、[records/2026-11-28-13-28-00.md](records/2026-11-28-13-28-00.md) | 待办 todo.md 第 78/79/80 行
+
+**v1.1 变更**:新增 §14(keliit_ai.html:复刻 www.keliit.top/file/ 的个人网盘文件管理界面,body 只含一个 canvas,是 Dom3D 的首个落地页)+ §15(截图用量规则,用户指令)。§0~§13 不变(见归档)。
 
 把一张网页的 DOM 树读成场景描述:**每个元素节点 = 一个 3D 面片(4 点 Tsurface = 2 三角)**,按层级给深度,painter 排序逐面填充;文字以屏幕空间标签叠加;支持拾取(屏幕点→节点)与增量更新。引擎不需要新语义:这与「白色平台」(每格一个 4 点 Tsurface)的用法完全同构。
 
@@ -131,3 +133,37 @@ node3d = {
 合计:**新增约 700 行**(dom3d.js ~550 + 新页 ~120 + harness 复用),`renderer.js` 最多 **+150 行**(S1 的 25 + S5 的 120);`core.js`/`math.js`/`objects.js`/`lt_code.js` **0 行**。S0→S2(可交互立体快照 + 拾取)约 400 行,是"看得见效果"的最小闭环。
 
 每里程碑 3 轮验证 = S0..S2 共 9 轮记录(`tests/<时间>_cc/record_i.md` + `opinion.md` 累积),与已有 13 批次的验证写法一致。
+## 14. keliit_ai.html(首个落地页:复刻个人网盘文件管理界面)
+
+### 14.1 目标界面(2026-11-28-13-29 实测抓取 www.keliit.top/file/,HTTP 200,HTML 3831 B,file.css 11618 B)
+- `.menu` 宽 `30vw` 高 `100vh`,底色 `rgba(70,129,255,0.3)`;`.menu .title` 高 100px、字号 25、居中粗体;`.menu .list` 宽 `calc(30vw-40px)`、高 `calc(100vh-270px)`、padding 20、底色 `rgba(85,85,85,0.6)`;`.listBlock` 高 25px(`border-left/bottom 1px dashed snow`,嵌套 `margin-left 20px`),`.listValue` 高 24px 底色 `rgba(255,255,255,0.5)`;`.icon` 高 100px 贴 `bottom:30px`(头像 80x80 在 left10/top10,字号 25 居中);`.footer` 高 30px 贴底,`.allFooter` 底色 `rgba(255,255,255,0.4)`。
+- `.main` 宽 `70vw` 高 `100vh`;`.main .title` 高 100px,底色 `rgba(70,129,255,0.3)`,flex space-around;按钮 `.bottom` 宽 100 高 30 圆角 5,admin `rgba(255,0,0,0.6)`、user `rgba(0,52,255,0.6)`、guest `rgba(255,255,255,0.6)`;`.box` 底色 `rgba(255,255,255,0.6)`;`.eachFile` 行高 50px 底色 `rgba(255,255,255,0.3)` + `border-bottom 1px solid snow`,子块宽 `calc(70vw/4)` 高 25px;`.eachFileBottomBottom`(下载/删除)宽 33% 高 30 圆角 6。
+- 内容:`root` 目录树 + 表头(文件名 | 创建时间 | 大小(单位:字节) | 按钮)+ 行样例 `/图片.file`、`2020-10-17 19:36:34`、`234766`(带 `data-fileName`/`data-dir`)。
+- 原站依赖 jQuery、`/static/js/file/file.js`、cookie `uid` 后端接口 —— **本页不接后端**,用页内 mock 目录树(进入/后退/新建目录/上传/删除)。交付物是**界面复刻 + PTD 渲染通路**,不是网盘功能。
+
+### 14.2 页面与坐标映射(设计单位 → 引擎世界)**
+- 页面 **body 只含一个 `<canvas>`**(脚本全放 head;状态行/按钮/文本全部画在 canvas 上,无 DOM UI)。canvas 800x600,`E.init(800,600)`,相机 `(0,0,-300)` 无旋转 → `depthScale = 1 - 300/900 = 2/3`。
+- 设计稿 **1200x900**(100vw = 1200,100vh = 900 → menu 360,main 840)。`1200 x 2/3 = 800`,`900 x 2/3 = 600` 恰好铺满画布 → **世界单位 = 设计像素**,`s = 1`,零缩放。
+- 世界坐标:`x = px - 600`,`y = py - 450`(引擎 y 向下与 DOM y 向下天然一致,README 平台 `platY = 170` 在模型下方即此约定)。
+- 深度:`z = -depth * 12`(子孙在前,靠近相机 → `depthScale` 变大 → 前面板视觉略放大,3 层约 +6%,可接受;这是立体感的来源,不是缩放误差)。背景面板 z=0,块/行 z=-12,按钮/文本 z=-24。
+- 颜色:`s.c` 直接用 CSS 的 `rgba(...)` 字符串(引擎 `fillStyle = s.c` 原样使用,rgba 半透明在 canvas 上自然叠加)。
+
+### 14.3 模块与通路(design §6 的落地)
+- `item/PseudoThreeD/dom3d/dom3d.js`(自-guard,ES5,无依赖,命名空间 `lt_code.PseudoThreeD.Dom3D`):
+  - `rect(id, x, y, w, h, z, color, text, meta)` 记录(§3 的 node3d 记录,布局由代码按 CSS 规则算,不用 getBoundingClientRect —— 页面无 DOM UI);
+  - `build()` → 一个 `Tobject` + 每 rect 一个 4 点 `Tsurface`(`s.c` = 颜色),边框用 `Tline`(可关);注册表增删键控制显隐(README 已有手法);
+  - `labels()` 在 `E.render()` 之后画(方案 A,`renderer.js` 追加 `fillTextAt(x,y,z,text,color,size,align)`,纯叠加);
+  - `pick(mx,my)` 按 z 从前往后(前 = -z 大),4 点投屏 + 点在凸 quad 内判定(0.5 px 容差,复用批次 C `insideConvex` 思路,dom3d 自带 ~15 行);
+  - `state` 由页面持有(当前目录、选中行、hover 高亮色恢复)。
+- 每帧:`layout() → E.render() → Dom3D.labels() → 状态行 fillText`;鼠标 `mousemove` → `pick`(不进每帧预算)。
+- 页面控件全部画在 canvas:按钮(后退/新建目录/上传文件/删除目录)+ 目录树 + 文件行(下载/删除)+ 底部状态行(当前目录、hover 命中 `id`、面数、每帧 ms)。
+
+### 14.4 验证(3 轮;截图用量遵守 §15)
+- **第 1 轮(Node 桩)**:`quad 数 = rect 数`;投屏 bbox 与设计像素 rect 误差 < 1 px(含中心映射与 k=2/3);z 序与 painter 顺序一致;`s.c` 逐面记录与颜色表一致;`pick` 对 20 个已知 rect 中心(投屏点)全命中且无越界命中。
+- **第 2 轮(Node 布局数学)**:menu 360、list 高 630、main 840、表头行 4 列各 210、按钮 100x30、行高 50、`eachFileBottomBottom` 宽 69(210 的 33%)、树嵌套 `margin-left 20`、`.icon` 贴 `bottom:30`、footer 30 贴底;mock 目录进入/后退/新建/上传/删除后行数据与状态行文本正确;hover 高亮后恢复原色。
+- **第 3 轮(浏览器,静态服务器 8844)**:断言 `document.body` 只有 1 个元素且是 canvas(无 DOM UI);`getImageData` 像素统计:menu 区均色接近 `rgba(70,129,255,0.3)` 叠加结果、main 区白底、按钮区红/蓝可区分;`pick` 命中 20 个按钮/行/树节点;点击「后退」后状态行文本变化(读 canvas 像素 + 页内 `Dom3D.state`);每帧 ≤ 16.7 ms;console 0 条;**最多 1 张局部小截图**(`maxWidth ≤ 400`)作视觉确认。
+
+## 15. 截图用量规则(用户指令 2026-11-28-13-28-00,长期适用)
+- 允许使用截图工具,但**尽量少用且只用局部截图**:优先 `getImageData` 像素数值统计与 `dsh_browser_a11y`/`dsh_browser_state` 文本快照;需要视觉确认时最多 1 张,`maxWidth ≤ 400`(或裁剪到小区域),避免隧道崩溃。
+- 适用于所有浏览器验证轮;每轮的截图数量与用途写入 `record_i.md`。
+- 已写入 todo.md 第 80 行(长期规则)。

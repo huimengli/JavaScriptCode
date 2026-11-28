@@ -1,6 +1,6 @@
 # progress — PseudoThreeD engine
 
-<!-- 已归档于 ai_buckup/progress.md_2026-11-27-11-59-00.md(前 7 会话摘要)与 ai_buckup/progress.md_2026-11-27-16-31-00.md(105 行 > 100,2026-11-27-16-31-00 压缩:21-22-58 ~ 14-30-00 会话抽成摘要,Git 提交记录全表保留) -->
+<!-- 已归档于 ai_buckup/progress.md_2026-11-27-11-59-00.md、ai_buckup/progress.md_2026-11-27-16-31-00.md、ai_buckup/progress.md_2026-11-28-13-28-00.md(99 行 > 100 触发,2026-11-28-13-28-00 压缩:2026-11-27-17-53-16 ~ 22-38-06 五个会话抽成摘要,Git 提交记录全表保留) -->
 
 ## 早期会话摘要(2026-10-19 ~ 2026-11-26-19-41-54,详见 ai_buckup 备份与 records/tests)
 
@@ -52,48 +52,20 @@
 | 2026-11-27-16-30-00 | future/AI_PseudoThreeD | ce0c2f0c2072df09683ce87281e1f9ebd9aea5df | feat(AI): light.js 增加点光源阴影射线遮挡,演示页新增白色平台接受阴影 | 未 push(local only) |
 | 2026-11-27-16-31-00 | future/AI_PseudoThreeD | (此 docs commit 的 hash = git log 最新一条) | docs(AI): 记录阴影提交 hash,README 平台阴影章节,tree 重建,3 轮测试与 22 张导出图 | 未 push(local only) |
 
-## 2026-11-27-17-53-16 — 新建阴影算法线路对比测试文件夹(3 轮全 PASS)
+## 近期会话摘要(2026-11-27-17-53-16 ~ 2026-11-27-22-38-06,详见 records/ 与 tests/)
 
-- 用户:「新建一个测试文件夹,用于测试不同线路」。落地为 `tests/2026-11-27-17-53-16_cc/`(10 文件):`common.js`(无浏览器桩:桩 `document/window/lt_code`,`vm` 加载引擎 4 文件 + `light.js` + Loader;`scene/platform/extractWorld/syncProxy/lights/darkSet`)+ `route_ray.js`(A 现行射线法)+ `route_csm.js`(B 立方体阴影图,6 面 R×R `Float64Array`)+ `route_cam.js`(C 单面针孔相机,fov 可调)+ `run_all.js`(`node run_all.js 1|2|3 [场景]`)。
-- 轮 1:基线每帧 ms A 9.37/46.82/244.34(Fox/cow/beast budget2000)对比 B 1.56/4.06/33.53(R64)、C 5.48/18.97/56.64(R128)。
-- 轮 2:R 与 bias 几乎不改质量(Fox 重合恒 68/112,beast 108~112/432);fov 越宽越差(fov3 → Fox 54/112);受光面数对 A 乘性、B/C 近平坦:beast grid48 A 1080 ms vs B 44 ms(24.6×)。
-- 轮 3:灯数 1→3,beast A 264→513 ms,B 35→56 ms;缩放 ×2、自转 45°(proxy 同步)三条线路暗格都变(A 370,B 62,C 60)。
-- 结论:CSM(用户的『全向相机』想法)在耗时上赢 10~25×,尤其三角多、受光面多;质量受量化限制(结构性漏判,提高 R 不改善)且需 bias;射线法精确、小场景更划算、零内存。详见 tests/2026-11-27-17-53-16_cc/opinion.md。
-- 引擎 4 文件与 `lt_code.js` 未改;tree 重建(149 文件),tests/opinion.md 累积(108 行)。
-| 2026-11-27-17-53-16 | future/AI_PseudoThreeD | e464acb8919671f758a23a0b41f7193c062bcab0 | test(AI): 新增阴影算法线路对比测试文件夹(射线法/立方体阴影图/单面相机),3 轮实测数据 | 未 push(local only) |
+- 17-53-16 阴影算法线路对比测试文件夹 `tests/2026-11-27-17-53-16_cc/`(10 文件:`common.js` 无浏览器桩 + `route_ray/route_csm/route_cam/run_all.js`),3 轮:基线每帧 ms 射线 9.37/46.82/244.34(Fox/cow/beast budget2000)vs CSM 1.56/4.06/33.53(R64)、单面相机 5.48/18.97/56.64(R128);受光面数对射线乘性(beast grid48 1080 vs 44 ms = 24.6×);灯数 1→3 beast 264→513 vs 35→56。结论:CSM(用户的『全向相机』想法)赢 10~25×,质量受量化限制需 bias;射线精确、小场景划算、零内存。
+- 19-06-25 批次 A(修 rayHit):平面法线求交 + Gram 重心判内(自洽于 Q = A + f·E1 + g·E2),修 `ny`(uz*ux−ux*vz → uz*vx−ux*vz),弃用 Cramer 分量式(114/125 假命中),AABB 外扩 0.5 只做粗筛(零厚度 slab t0==t1 整块误拒)。3 轮全 PASS:19 项(三角平台逐面 == 投影真值 Fox 150/cow 257/beast 222)、四边形平台 Fox 75/cow 127/beast 110(漏 0 多 0)、浏览器暗格 36 == blocked(关→0 开→36),canvas 暗区 1629 px。
+- 19-06-25 批次 B(CSM 立方体阴影图):`shadow.mode ray|csm` + `csmR`/`csmBias`,逐点光源 6 面 R×R 最近深度图(gnomonic u=sc/major + S-H 跨面裁剪 + 扫描线光栅),主轴面像素 O(1) 查询;页面 `#shadowMode #csmR #csmBias`。39 + 35 + 7 全 PASS:Fox R32 141(漏33多24)/R128 151(3/4),beast R128 240(5/23),耗时比 2.6~15×;**低预算 CSM 大胜**(beast budget2000:CSM 66 暗格 14 ms vs 射线 6 暗格 43 ms,真值 110);页面暗格 == blocked(R64 57/R128 60/R256 63),切回射线 44(可逆)。
+- 19-06-25 批次 C(逐像素遮罩 + PCF):`renderer.js` 加 `shadowMask`(遮挡三角以灯投到接收面 y=planeY,平面 2D(x,z) 凸轮廓 S-H 裁剪 → 交角投屏填 rgba(0,0,0,dark/taps);taps 网格抖动 = PCF);页面 `#pixShadow #pcfTaps #maskBudget`。10 PASS/3 FAIL(3 FAIL 均检查式子自身错)→ 14 PASS → 浏览器 12 项:**逐点遮罩 == 射线法 144/144**,fill = 三角 x taps(576/5184/9216),中心 30→0、平台角 255(裁剪),灰阶 74→195→247,白像素 29591→27540→26591,关遮罩回基线(mid 443140),每帧 20~31 ms。坑:远平面点 z>DOF 时 depthScale 负、投屏翻面 → 必须先在世界的平面裁剪再投屏。
+- 22-38-06 网页 DOM 3D 化(Dom3D)design 先行(未开工):design.md v1.0(134 行,已归档 ai_buckup,升 v1.1),need_user Q2 目标形态/Q3 文字方案/Q4 页面来源(status: wait)。要点:1 节点 = 2 三角(500 节点 1000 面 = 60 fps 区),引擎 y 向下与 DOM y 向下天然对齐,拾取不需 BVH(quad 凸 + 点在凸多边形内 O(1)),深度三档 S 层叠/T 树/F 版面(用阴影表达层级),文字三方案 A 屏幕 fillText(v1)/B 逐像素(S5)/C 字符块。改动量估算:新增 ~700 行(dom3d.js ~550 + 新页 ~120),renderer.js 最多 +150 行,core/math/objects/lt_code 0 行;S0→S2 约 400 行是最小闭环。
 
-## 2026-11-27-19-06-25 — 阴影三批次批次 A:rayHit 求交数学修复(3 轮全 PASS)
+## Git 提交记录(全表)
 
-- 用户:「都做,分开 commit」→ 批次 A(修 rayHit)/ B(csm)/ C(renderer 逐像素)。
-- 落地:`light.js` rayHit 重写为平面法线求交 + Gram 重心判内(自洽于 Q = A + f·E1 + g·E2);修 `ny` 分量(uz*ux−ux*vz → uz*vx−ux*vz);弃用与 Q 不自洽的 Cramer 分量式(实测 114/125 假命中);AABB 外扩 0.5 只做粗筛(零厚度 slab t0==t1 整块误拒)。
-- 第 1 轮 `tests/2026-11-27-19-06-25_cc/a_verify.js` 19 PASS / 0 FAIL:方块 100=100、Fox 150=150、cow 257=257、beast 222=222(三角平台逐面与投影真值严格相等),预算 500 子集 97/36/8,双光源全暗 0,selfSkip 0 压暗 13 → selfSkip 8 压暗 1。
-- 第 2 轮 `a_round2.js`(页面同款四边形平台 selfSkip 8):Fox 75、cow 127、beast 110 与投影真值逐面一致(漏 0 多 0);budget2000 75/67/6(8/28/44 ms);既有套件 run_all 1 all 复跑一致,其射线基线现无偏。
-- 第 3 轮浏览器(光源模式 + 顶上白光 (0,-300,0)):平台暗格 36 == stats.blocked 36,只有 rgb(255,255,255)/rgb(53,53,53) 两色;`#shadowOn` 关→0 开→36;canvas 暗区 1629 px;`L.rayHit(0,170,0,0,-1,0,470,0,platObj)` = true;dirShadow 使模型自暗 465 面(预期)。
-- 文档:record_1..3.md + 批次 opinion.md + tests/opinion.md 累积(111 行)+ README rayHit 数学段;tree 重建(159 文件)。
-| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | fd480df57e98533210c21e4df9be0114fcb0c2eb | fix(AI): 重写 light.js rayHit 求交数学(平面法线+Gram 重心),射线阴影与投影真值逐面一致 | 已本地 commit,未 push |
+## 近期会话摘要(2026-11-28-13-28-00,详见 records/2026-11-28-13-28-00.md 与 tests/2026-11-28-13-28-00_cc/)
 
-## 2026-11-27-19-06-25 — 阴影三批次批次 B:CSM 立方体阴影图(3 轮全 PASS)
-- 落地:`light.js` 加 `shadow.mode = "ray"|"csm"` + `csmR`/`csmBias`;逐点光源 6 面 R×R 最近深度图(gnomonic 投影 u=sc/major + Sutherland-Hodgman 跨面裁剪 + 扫描线光栅化),查询取主轴面像素,O(1);页面新增 `#shadowMode` `#csmR` `#csmBias`,状态行显示算法/分辨率/偏差,`render()` 每帧写入参数。
-- 第 1 轮 `tests/2026-11-27-19-06-25_cc/b_verify.js` **39 PASS / 0 FAIL**:三角平台 grid24 逐面对比投影真值 —— Fox R32 141(漏33多24)/R64 151(8/9)/R128 151(3/4)/R256 148(3/1),cow 257→262/264/259/256,beast 222→226/242/240/239;方块零厚度 100=100;自投影 bias 1.5 暗13 → bias 8 暗0;耗时比 Fox 2.6x,cow 8~13x,beast 7~15x。
-- 第 2 轮 `b_round2.js` **35 PASS / 0 FAIL**:页面同款四边形平台 selfSkip8 基线复现(Fox 75/cow 127/beast 110);CSM R128 75/130/118(漏2/1/3);**低预算 CSM 大胜**:beast budget2000 CSM 66(14 ms) vs 射线 6(43 ms);csm 切回 ray 回到 75(可逆)。
-- 第 3 轮浏览器(8843 页面,Fox + 顶上白光):7 项全 PASS —— 射线暗 44 == blocked,CSM R64 57/R128 60/R256 63(均 == blocked),切回射线 44(可逆),画布暗像素 射线 2051 / CSM R128 2809(阴影可见),bias 滑条生效,每帧 21 ms,模型自暗 0。截图 `C:/Users/楼听/Downloads/round3_b_page.png`。
-- 文档:record_4/5/6.md,tests/opinion.md 累积(121 行),README CSM 章节,tree 重建。
-| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | 1efa1e78305fa0be4ea065f42e126971a771e4e4 | feat(AI): light.js 加 CSM 立方体阴影图(6面R×R 最近深度+跨面裁剪+O(1) 查询),页面算法切换控件 | 已本地 commit,未 push |
-
-## 2026-11-27-19-06-25 — 阴影三批次批次 C:逐像素阴影遮罩 + PCF(3 轮)
-- 落地:`renderer.js` 新增 `shadowMask`(遮挡三角以灯投到接收面 y=planeY,平面 2D(x,z) 凸轮廓 S-H 裁剪 -> 交角投屏填 rgba(0,0,0,dark/taps);taps 网格抖动灯位 = PCF);页面新增 `#pixShadow` `#pcfTaps` `#maskBudget`,状态行显示遮罩统计。遮罩是叠加层,不改 `s.c`。
-- 第 1 轮 `c_verify.js` 10 PASS / 3 FAIL(3 FAIL 均为检查式子自身错:屏幕/世界坐标混比、stride 期望 500 应为 288、`true === 1` 严格比较)。
-- 第 2 轮 `c_round2.js` **14 PASS / 0 FAIL**:fill 顶点不越出平台轮廓(容差0.5px);budget500 -> stride2 -> 288 三角;**逐点遮罩 == 射线法 144/144(遮罩独有 0,射线独有 0)**;边缘点 9 灯位 6 覆盖(半影);alpha = 0.65/9;fill = 三角 x taps;平台外点不被填;Fox 1 tap 3 ms / 9 taps 13 ms。
-- 第 3 轮浏览器 **12 项全 PASS**:中心 (0,170,0) 30->0(叠加),平台角 255(裁剪),灰阶 74->195->247,白像素 29591->27540->26591,fill 576/5184/9216 = 三角 x taps,预算 500 -> 288,关遮罩回基线(mid 443140 一致),状态行「逐像素遮罩576块 taps1 预算576」,平台面色/blocked 不变,每帧 20~31 ms。
-- 引擎踩坑:远平面点 z>DOF 时 depthScale 负、投屏翻面 -> 必须先在世界的平面(x,z)裁剪再投屏(第 1 轮遮罩全空 0 fill 的根因)。
-- 文档:record_7/8/9.md,tests/opinion.md 累积(131 行),README 逐像素遮罩章节,tree 重建。
-| 2026-11-27-19-06-25 | future/AI_PseudoThreeD | 55eeb14b942bbcf3ee8ea3ab197d745ec7d85903 | feat(AI): renderer.js 加逐像素阴影遮罩(灯→接收面投影 + 凸轮廓裁剪 + taps 抖动 PCF),页面逐像素遮罩控件 | 已本地 commit,未 push |
-
-## 2026-11-27-22-38-06 — 网页 DOM 3D 化(Dom3D)设计先行(未开工)
-- 需求:把网页 DOM 节点(`div`/`p` 等)渲染成 3D 节点(每节点一个 4 点 Tsurface = 2 三角),按层级给深度,painter 逐面填充 + 屏幕空间文字标签 + 拾取 + 增量更新;用户要求先做 design。
-- 落盘:`records/2026-11-27-22-38-06.md`、todo 第 78 行、**design.md v1.0(134 行,首次创建)**、`need_user.md` Q2(目标形态)/Q3(文字方案)/Q4(页面来源)status: wait(不阻塞 S0/S1)。
-- 设计要点:面数天然在预算内(1 节点 2 三角,500 节点 1000 面 = 60 fps 实测区);引擎 y 向下与 DOM y 向下天然对齐;拾取不需 BVH(quad 凸,点在凸多边形内 O(1),复用批次 C 的 `insideConvex` + 0.5px 容差);深度三档 S 层叠/T 树/F 版面(用批次 B/C 阴影表达层级);文字三方案 A 屏幕标签(v1)/B 逐像素(S5)/C 字符块;里程碑 S0..S5 各 3 轮验证。
-- 改动量(§13 估算,给用户评估):新增约 700 行(dom3d.js ~550 + 新页 ~120),`renderer.js` 最多 +150 行(`fillTextAt` 25 + 逐像素通路 120),`core.js`/`math.js`/`objects.js`/`lt_code.js` **0 行**;S0→S2(可交互立体快照 + 拾取)约 400 行是最小闭环。
-- 已知风险如实写入:painter 翻序(无 z-buffer,标签永不被遮挡 → 写实做不到)、换行成本、`<img>` 跨域不可读、>2000 节点观感退化为大色块、`file://` 禁 fetch(只渲染当前页或注入 HTML)、不可复制文本。
-- 状态:**未开工**(用户明确「只写 design 和 todo,先看看改动量」)。
-| 2026-11-27-22-38-06 | future/AI_PseudoThreeD | (提交后追加 hash) | docs(AI): design.md v1.0 网页 DOM 3D 化(节点→quad + 深度三档 + 文字三方案 + 拾取),need_user Q2..Q4 | 已本地 commit,未 push |
+- 13-28-00 **keliit_ai.html(复刻 www.keliit.top/file/ 个人网盘文件管理页,body 只有一个 canvas)**:`renderer.js` 尾部新增 `PTD.fillTextAt(text,x,y,z,opts)`(投屏点 + `k=depthScale(z)` 缩字号 + `measureText` 贪心换行,画在面之后,painter 零侵入);新模块 `dom3d/dom3d.js`(`Dom3D` class:设计像素 rect → 一面 + 文字叠加 + 投影 bbox 拾取 + hover 换 `s.c`)+ `dom3d/README.md`;页面 `testPage/keliit_ai.html` body 为空(引擎 `init` 自己挂 canvas,id `PseudoThreeDEngine` 800x600),页内 mock 目录树支持进入/后退/新建/上传/删除/选中,状态行镜像到 `document.title` 供断言。
+- **深度方向定案:正 z 表远**——面板 120 / 容器 90 / 块·行·表头 60 / 按钮·状态 30;前层 k=0.633 正好铺满 800x600,后层内缩(0.533~0.6),画布透明区透出页面背景(覆盖率 74.6%)。负 z(前层靠相机)使 k>2/3,前层投出画布(实测溢出 17px)——此约定对所有「网页→3D」的 S0 层叠有效。design.md 升 v1.1(§14 keliit 规格 + §15 截图规则,旧版归档 ai_buckup)。
+- 3 轮全 PASS:Node 引擎 10 项(quad==rect、fill 次数==rect、投屏 bbox 与公式误差<1px、painter z 不增、每面 `s.c` 原样进 fillStyle、fillText 次数==labels、pick 20/20 命中、非交互区 10 项返回 null、进入 admin 状态行变化);Node 布局+状态机 25 项(照 file.css 实测:menu 360x900、main 840 从 x=360、list 320x630@ (20,100)、title 100、icon bottom30+avatar 80、footer 30、listBlock 25 + 嵌套 margin-left 20、按钮 100x30 居中 210 槽、表头 4x210、行 50 步进、dl/del 69x30 不重叠、13 行封顶、画布覆盖、进入/后退/新建/上传/删除/根目录不可删除、hover 改色与恢复);浏览器(单 canvas、像素普查 menu 蓝/main 灰/按钮色/四角透明、pick 20/20、hover 高亮恢复、真实点击 7 步状态机、平均 0.26ms/帧 45面35字、console 0、资源全 200,**1 张** 400x231 局部图)。
+- **真 bug(页面,非桩)**:新建目录/上传的文件没接 `__parent` → `pathOf()` 在 layout 里每帧抛 `TypeError`(浏览器同样炸)。修法:创建时 `nd.__parent = cur`;断言加「父链已接」(round2 第 17/19 项)。教训:树形 mock 的每个创建入口都要维护父链。
+- 取证方式(遵守 todo 第 80 行截图规则):1 张局部小图(400x231,5105B)定版式,其余用 `getImageData` 区域像素、`document.title` 状态文本、pick 结果、console/网络计数 —— 全文本/数值证据,无视觉隧道压力。`dsh_browser_state` 需显式传 `{}`,JS 片段必须是表达式(IIFE),`global` 在浏览器不存在(用裸名 `cur`/`msg`)。临时静态服务器 8844 与 `ai_buckup/serve3.js` 用后删除。

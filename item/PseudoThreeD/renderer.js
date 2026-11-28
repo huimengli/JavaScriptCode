@@ -403,3 +403,43 @@ function clipHalf(poly, A, B, sign) {
     }
     return out;
 }
+
+/**屏幕空间文字叠加(2026-11-28-13-28-00,design §4 方案 A):把世界坐标投屏后用 ctx.fillText 画文字,
+ * 字号随 depthScale(z) 缩放,`maxW`(设计像素)逐词换行(逐词 measureText 贪心装箱)。
+ * **在 base 绘制之后调用**(叠加层,不改 s.c,与逐面着色共存;文字不参与 painter 排序)。
+ * opts:{color,size,maxW,lineH,align,baseline}
+ * @returns {lines,drawn,x,y,fs} 投屏失败返回 0 行
+ */
+lt_code.PseudoThreeD.fillTextAt = function (text, x, y, z, opts) {
+    var PTD = lt_code.PseudoThreeD, ctx = PTD.ctx;
+    if (text == null || String(text) === "") { return { lines: 0, drawn: 0 };
+    }
+    var o = opts == null ? {} : opts;
+    var size = o.size > 0 ? o.size : 14, color = o.color == null ? "#111" : o.color;
+    var v = PTD.viewOf(new PTD.vector3(x, y, z));
+    var p = v.toVector2();
+    if (p.isInfinity === true) { return { lines: 0, drawn: 0, fs: 0 };
+    }
+    var k = PTD.depthScale(v.z), fs = Math.max(6, Math.round(size * k));
+    var maxW = o.maxW > 0 ? o.maxW * k : 0, lineH = o.lineH > 0 ? o.lineH * k : fs + 3;
+    var toks = String(text).match(/[A-Za-z0-9.\/:_\-]+|\s+|./g) || [];
+    var lines = [], cur = "", curW = 0;
+    ctx.font = fs + "px sans-serif";
+    for (var i = 0; i < toks.length; i++) {
+        var t = toks[i];
+        if (maxW === 0) { cur += t; continue; }
+        var w = ctx.measureText(t).width;
+        if (curW + w > maxW && cur !== "") { lines.push(cur); cur = t; curW = w; }
+        else { cur += t; curW += w; }
+    }
+    if (cur !== "") { lines.push(cur); }
+    ctx.fillStyle = color;
+    ctx.textAlign = o.align == null ? "center" : o.align;
+    ctx.textBaseline = o.baseline == null ? "middle" : o.baseline;
+    var drawn = 0;
+    for (var j = 0; j < lines.length; j++) {
+        ctx.fillText(lines[j], p.x, p.y + (j - (lines.length - 1) / 2) * lineH);
+        drawn++;
+    }
+    return { lines: lines.length, drawn: drawn, x: p.x, y: p.y, fs: fs };
+};

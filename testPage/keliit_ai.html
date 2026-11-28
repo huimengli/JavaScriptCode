@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="content-type" content="text/html;charset=UTF-8" />
+<title>个人网盘-文件管理(PTD 逐面渲染)</title>
+<style>
+    html, body { margin: 0; padding: 0; background: #2b3a55; }
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    canvas { display: block; }
+</style>
+<script src="../lt_code.js"></script>
+<script src="../item/PseudoThreeD/core.js"></script>
+<script src="../item/PseudoThreeD/math.js"></script>
+<script src="../item/PseudoThreeD/objects.js"></script>
+<script src="../item/PseudoThreeD/renderer.js"></script>
+<script src="../item/PseudoThreeD/dom3d/dom3d.js"></script>
+<script>
+/**keliit_ai(2026-11-28-13-28-00,design v1.1 §14):复刻 www.keliit.top/file/ 的个人网盘文件管理界面。
+ * body 只含一个 canvas(引擎 init 自己把 canvas 挂进 body),页面没有 DOM UI:面板/按钮/文字/状态行全部由 PTD 引擎画。
+ * 设计稿 1200x900(100vw x 100vh),画布 800x600,相机 (0,0,-300) 无旋转 -> depthScale = 1 - 300/900 = 2/3,1200*2/3 = 800 恰好铺满。
+ * 不接后端(原站靠 jQuery + /static/js/file/file.js + cookie uid):进入/后退/新建目录/上传/删除都是页内 mock 状态。
+ * 文件边界:core.js/math.js/objects.js/lt_code.js 未改;只用 renderer.js 的 render/fillTextAt。
+ */
+var ready = false, started = false, E = null, D = null;
+var DESIGN_W = 1200, DESIGN_H = 900;
+var frameMs = 0, hoverId = null, msg = "", seq = 0;
+function F(name, size, time) { return { name: name, type: "file", size: size, time: time }; }
+function DIR(name, children) { return { name: name, type: "dir", children: children }; }
+var root = DIR("root", [
+    DIR("admin", [F("图片.file", 234766, "2020-10-17 19:36:34"), F("笔记.file", 1024, "2020-11-02 08:12:00"), DIR("文档", [F("报告.file", 88123, "2020-12-01 10:00:00")])]),
+    F("readme.file", 3120, "2020-10-01 09:00:00"),
+    F("音乐.file", 5242880, "2021-01-05 21:40:12")
+]);
+var cur = root, sel = null;
+function pathOf(node) {
+    var p = node, s = node.name;
+    while (p !== root) { p = p.__parent; s = p.name + "/" + s; }
+    return s;
+}
+function linkParents(node, par) {
+    node.__parent = par;
+    var c = node.children || [];
+    for (var i = 0; i < c.length; i++) { linkParents(c[i], node); }
+}
+linkParents(root, null);
+/**目录树展平(目录展开,目录在前)*/
+function flattenTree(node, depth, out) {
+    out.push({ node: node, depth: depth });
+    var c = node.children || [], i;
+    for (i = 0; i < c.length; i++) { if (c[i].type === "dir") { flattenTree(c[i], depth + 1, out); } }
+    for (i = 0; i < c.length; i++) { if (c[i].type !== "dir") { out.push({ node: c[i], depth: depth }); } }
+    return out;
+}
+function nowStr() {
+    var d = new Date();
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+}
+function statusText() {
+    var n = (cur.children || []).length;
+    return "目录:" + pathOf(cur) + " 行" + Math.min(n, 13) + "/" + n + " 选中:" + (sel == null ? "无" : sel.name) +
+        " 面" + D.stat.polys + " 文字" + D.stat.labels + " " + Math.round(frameMs) + "ms hover:" + (hoverId == null ? "无" : hoverId) + (msg === "" ? "" : " | " + msg);
+}
+/**布局:照 file.css 的设计像素(menu 30vw = 360,main 70vw = 840,title 100,list 630,行 50,列 210,按钮 100x30)
+ * 层级 z(正 = 远,引擎 k = 1-(z+300)/900):面板 120,容器 90,块/行/表头 60,按钮/状态 30。
+ * z 取正不取负:负 z 让前层 k > 2/3,投屏溢出画布(实测超出 17px),正 z 让前层最大、后层内缩,全部落在 800x600 内。*/
+function layout() {
+    D.reset();
+    D.rect({ id: "menu", x: 0, y: 0, w: 360, h: 900, z: 120, c: "rgba(70,129,255,0.30)", pickable: false });
+    D.rect({ id: "menuTitle", x: 0, y: 0, w: 360, h: 100, z: 90, c: "rgba(70,129,255,0.35)", text: "个人网盘-文件管理系统", size: 25, maxW: 340, color: "#ffffff", pickable: false });
+    D.rect({ id: "list", x: 20, y: 100, w: 320, h: 630, z: 90, c: "rgba(85,85,85,0.60)", pickable: false });
+    var blk = flattenTree(root, 0, []), yy = 120, i;
+    for (i = 0; i < blk.length && yy < 730; i++) {
+        var b = blk[i], x = 40 + b.depth * 20, w = 280 - b.depth * 20;
+        D.rect({ id: "tree-" + pathOf(b.node), x: x, y: yy, w: w, h: 25, z: 60,
+            c: b.node === cur ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.50)",
+            text: b.node.name, size: 14, maxW: w - 12, color: "#222222",
+            meta: { act: "enter", node: b.node }, hoverC: "rgba(255,240,150,0.85)" });
+        yy += 25;
+    }
+    D.rect({ id: "icon", x: 0, y: 770, w: 360, h: 100, z: 90, c: "rgba(70,129,255,0.35)", text: "测试人员:绘梦璃", size: 25, maxW: 240, tx: 210, color: "#ffffff", pickable: false });
+    D.rect({ id: "avatar", x: 10, y: 780, w: 80, h: 80, z: 90, c: "rgba(220,190,120,0.90)", pickable: false });
+    D.rect({ id: "footer", x: 0, y: 870, w: 360, h: 30, z: 90, c: "rgba(255,255,255,0.40)", text: "© 2020 绘梦璃 | 浙ICP备2020031480号", size: 12, maxW: 350, color: "#333333", pickable: false });
+    D.rect({ id: "main", x: 360, y: 0, w: 840, h: 900, z: 120, c: "rgba(240,240,240,0.55)", pickable: false });
+    D.rect({ id: "mainTitle", x: 360, y: 0, w: 840, h: 100, z: 90, c: "rgba(70,129,255,0.35)", pickable: false });
+    var btns = [{ t: "后退", a: "back", c: "rgba(0,52,255,0.60)" }, { t: "新建目录", a: "mkdir", c: "rgba(0,52,255,0.60)" }, { t: "上传文件", a: "upload", c: "rgba(0,52,255,0.60)" }, { t: "删除目录", a: "rmdir", c: "rgba(255,0,0,0.60)" }];
+    var slot = 840 / btns.length;
+    for (i = 0; i < btns.length; i++) {
+        D.rect({ id: "btn-" + btns[i].a, x: 360 + i * slot + (slot - 100) / 2, y: 35, w: 100, h: 30, z: 30, c: btns[i].c, text: btns[i].t, size: 14, color: "#ffffff", meta: { act: btns[i].a }, hoverC: "rgba(255,240,150,0.85)" });
+    }
+    D.rect({ id: "box", x: 360, y: 100, w: 840, h: 800, z: 90, c: "rgba(255,255,255,0.60)", pickable: false });
+    D.rect({ id: "dirRow", x: 360, y: 100, w: 840, h: 50, z: 60, c: "rgba(255,255,255,0.30)", text: "当前文件夹: " + pathOf(cur), size: 14, maxW: 800, align: "left", tx: 372, color: "#222222", pickable: false });
+    var cols = ["文件名", "创建时间", "大小(单位:字节)", "按钮"];
+    for (i = 0; i < 4; i++) {
+        D.rect({ id: "head-" + i, x: 360 + i * 210, y: 150, w: 210, h: 50, z: 60, c: "rgba(230,230,230,0.60)", text: cols[i], size: 14, maxW: 200, color: "#222222", pickable: false });
+    }
+    var kids = cur.children || [], y = 200, vis = Math.min(kids.length, 13);
+    for (i = 0; i < vis; i++) {
+        var f = kids[i];
+        for (var c2 = 0; c2 < 4; c2++) {
+            var txt = c2 === 0 ? (f.type === "dir" ? f.name + "/" : f.name) : c2 === 1 ? f.time : c2 === 2 ? String(f.size) : null;
+            D.rect({ id: "row-" + i + "-" + c2, x: 360 + c2 * 210, y: y, w: 210, h: 50, z: 60,
+                c: sel === f ? "rgba(255,240,150,0.45)" : "rgba(255,255,255,0.30)",
+                text: txt, size: 14, maxW: 190, color: "#222222",
+                meta: c2 < 3 ? { act: "select", node: f } : null, pickable: c2 < 3, hoverC: "rgba(255,240,150,0.65)" });
+        }
+        D.rect({ id: "row-" + i + "-dl", x: 360 + 3 * 210 + 34, y: y + 10, w: 69, h: 30, z: 30, c: "rgba(120,180,255,0.70)", text: "下载", size: 12, color: "#ffffff", meta: { act: "download", node: f }, hoverC: "rgba(255,240,150,0.85)" });
+        D.rect({ id: "row-" + i + "-del", x: 360 + 3 * 210 + 107, y: y + 10, w: 69, h: 30, z: 30, c: "rgba(255,120,120,0.70)", text: "删除", size: 12, color: "#ffffff", meta: { act: "delete", node: f }, hoverC: "rgba(255,240,150,0.85)" });
+        y += 50;
+    }
+    D.rect({ id: "status", x: 360, y: 870, w: 840, h: 30, z: 30, c: "rgba(255,255,255,0.45)", text: statusText(), size: 12, maxW: 820, color: "#333333", pickable: false });
+}
+function act(a, node) {
+    var p = cur.__parent;
+    if (a === "enter" && node.type === "dir") { cur = node; msg = "进入:" + node.name; }
+    else if (a === "back") { if (p != null) { cur = p; msg = "后退:" + p.name; } else { msg = "已在根目录"; } }
+    else if (a === "mkdir") { var nd = DIR("新目录" + (++seq), []); nd.__parent = cur; cur.children.push(nd); msg = "新建目录:新目录" + seq; }
+    else if (a === "upload") { var s = 1000 + Math.floor(Math.random() * 99000); var nf = F("上传" + (++seq) + ".file", s, nowStr()); nf.__parent = cur; cur.children.push(nf); msg = "上传:上传" + seq + ".file(" + s + ")"; }
+    else if (a === "rmdir") { if (p == null) { msg = "根目录不可删除"; } else { p.children.splice(p.children.indexOf(cur), 1); cur = p; msg = "删除目录:" + pathOf(p); } }
+    else if (a === "select") { sel = node; msg = "选中:" + node.name; }
+    else if (a === "download") { msg = "下载:" + node.name + "(" + node.size + ")"; }
+    else if (a === "delete") { var pp = node.__parent == null ? cur : node.__parent; pp.children.splice(pp.children.indexOf(node), 1); if (sel === node) { sel = null; } msg = "删除:" + node.name; }
+}
+function canvasPoint(e) {
+    var r = E.cas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function loop() {
+    var t0 = performance.now();
+    layout();
+    D.render();
+    frameMs = performance.now() - t0;
+    requestAnimationFrame(loop);
+}
+lt_code.onload = function () {
+    lt_code.init("PTD");
+    lt_code.variable.addRun(function () {
+        if (!ready) {
+            ready = true;
+            E = lt_code.PseudoThreeD;
+            E.init(800, 600);   // 引擎自己把 canvas 挂进 body(整个 body 就这一个 canvas)
+            E.setCamera(new E.vector3(0, 0, -300), new E.vector3(0, 0, 0));
+            D = new E.Dom3D(E);
+            D.W = DESIGN_W;
+            D.H = DESIGN_H;
+        }
+        return ready;
+    });
+    lt_code.variable.addRun(function () {
+        if (!ready) { return false; }
+        if (!started) {
+            started = true;
+            E.cas.addEventListener("mousemove", function (e) {
+                var p = canvasPoint(e);
+                var r = D.pick(p.x, p.y);
+                hoverId = r == null ? null : r.id;
+                D.setHover(hoverId);
+                document.title = "keliit_ai | " + statusText();   // 状态行同步到 title(页面没有 DOM UI,便于断言)
+            });
+            E.cas.addEventListener("click", function (e) {
+                var p = canvasPoint(e);
+                var r = D.pick(p.x, p.y);
+                if (r != null && r.meta != null) { act(r.meta.act, r.meta.node); }
+            });
+            requestAnimationFrame(loop);
+        }
+        return true;
+    });
+};
+</script>
+</head>
+<body></body>
+</html>
