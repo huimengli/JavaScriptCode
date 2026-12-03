@@ -1,0 +1,2 @@
+window.__PTD_PRESET = window.__PTD_PRESET || {};
+__PTD_PRESET["cube.obj"] = {encoding: "text", data: "# cube.obj — 120立方体,Y-up,中心在原点(±60)\n# 8顶点,6个四边形面(扇形三角化后12个三角)\n# 面绕序:从外侧看为逆时针(引擎CULLBACKFACE推荐true)\no cube_120_yup\nv 60 60 -60\nv -60 60 -60\nv -60 -60 -60\nv 60 -60 -60\nv 60 60 60\nv -60 60 60\nv -60 -60 60\nv 60 -60 60\n# 前(z=-60)\nf 1 4 3 2\n# 后(z=+60)\nf 5 6 7 8\n# 右(x=+60)\nf 1 5 8 4\n# 左(x=-60)\nf 2 3 7 6\n# 上(y=+60)\nf 1 2 6 5\n# 下(y=-60)\nf 4 8 7 3\n"};

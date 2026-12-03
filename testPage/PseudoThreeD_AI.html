@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>PseudoThreeD engine demo</title>
+<style>
+    body { background: #f8f8f8; font-family: sans-serif; margin: 12px; }
+    canvas { display: block; }
+    #ui { position: fixed; top: 12px; right: 12px; background: rgba(255, 255, 255, 0.9); border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; }
+    #ui label { display: block; margin: 6px 0; }
+    #ui input[type=color] { width: 60px; height: 26px; vertical-align: middle; }
+    #ui select { width: 140px; }
+    #fpsVal { margin-top: 6px; font-size: 13px; color: #36c; }
+    #status { margin-top: 8px; color: #555; font-size: 13px; }
+    #modelStatus { margin-top: 6px; color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="ui">
+    <label>光照颜色 <input type="color" id="lightColor" value="#ffffff" /></label>
+    <label>背景颜色 <input type="color" id="bgColor" value="#f8f8f8" /></label>
+    <label>旋转模式 <select id="rotMode">
+        <option value="off">关闭</option>
+        <option value="x">绕X</option>
+        <option value="y">绕Y</option>
+        <option value="z">绕Z</option>
+        <option value="xy" selected="selected">绕XY</option>
+    </select></label>
+    <label><input type="checkbox" id="fpsOn" /> FPS 显示器</label>
+    <label><input type="checkbox" id="mouseOn" /> 鼠标操作(左键旋转 / 右键移动)——作用于当前模型,无模型时作用于 cube</label>
+    <label><input type="checkbox" id="cubeOn" checked="checked" /> 显示 cube(加载模型时自动关闭)</label>
+    <label><input type="checkbox" id="refLineOn" checked="checked" /> 显示绿色参考线(页面自带的独立 Tline)</label>
+    <label>模型 <select id="modelSel">
+        <option value="" selected="selected">无(默认cube)</option>
+        <option value="cow.obj">cow.obj(5804面)</option>
+        <option value="beast.obj">beast.obj(64618面)</option>
+        <option value="Fox.glb">Fox.glb(576面)</option>
+        <option value="cube.obj">cube.obj(12面)</option>
+        <option value="cube.glb">cube.glb(12面)</option>
+    </select></label>
+    <label>本地文件 <input type="file" id="modelFile" accept=".obj,.glb" /></label>
+    <label>面数预算 <select id="triBudget">
+        <option value="0" selected="selected">全部</option>
+        <option value="2000">2000</option>
+        <option value="6000">6000</option>
+        <option value="20000">20000</option>
+    </select></label>
+    <label><input type="checkbox" id="markersOn" /> 模型点标记(逐顶点红点,关闭更省)</label>
+    <label><input type="checkbox" id="fitOn" checked="checked" /> 模型自适应尺寸(缩放到约300单位)</label>
+    <label><input type="checkbox" id="texOn" checked="checked" /> 贴图着色(GLB 基础色贴图逐面取色,三角重心双线性采样)</label>
+    <label>贴图细分 <select id="texLevel">
+        <option value="1">1(每面1块,最快)</option>
+        <option value="2" selected="selected">2(每面4块,推荐)</option>
+        <option value="3">3(每面9块)</option>
+        <option value="4">4(每面16块)</option>
+    </select></label>
+    <label>模型颜色 <input type="color" id="modelColor" value="#999999" /> <input type="checkbox" id="modelColorOn" /> 覆盖无材质色的面</label>
+    <label>光照模式 <select id="lightMode">
+        <option value="classic" selected="selected">经典(全局光照色逐面乘)</option>
+        <option value="light">光源(light.js:环境光+方向光+点光源)</option>
+    </select></label>
+    <label>环境光 <input type="checkbox" id="ambOn" checked="checked" /> 颜色 <input type="color" id="ambColor" value="#ffffff" /> 强度 <input type="range" id="ambInt" min="0" max="1" step="0.05" value="0.35" /></label>
+    <label>方向光 <input type="checkbox" id="dirOn" checked="checked" /> 方向(指向受光面)
+        x <input type="number" id="dirX" value="0" step="0.1" min="-1" max="1" style="width:52px" />
+        y <input type="number" id="dirY" value="-0.4" step="0.1" min="-1" max="1" style="width:52px" />
+        z <input type="number" id="dirZ" value="-1" step="0.1" min="-1" max="1" style="width:52px" />
+        颜色 <input type="color" id="dirColor" value="#ffffff" /> 强度 <input type="range" id="dirInt" min="0" max="1.5" step="0.05" value="0.65" /></label>
+    <label>点光源 <button id="addLight" type="button">添加点光源</button> <button id="clearLights" type="button">清空点光源</button> <input type="checkbox" id="lightMarkers" checked="checked" /> 画光源位置 <input type="checkbox" id="twoSided" checked="checked" /> 双面受光 <button id="resetLight" type="button">恢复默认光照</button></label>
+    <div id="lightList"></div>
+    <label>白色平台 <input type="checkbox" id="platOn" checked="checked" /> 网格
+        <select id="platGrid">
+            <option value="8">8x8</option>
+            <option value="24" selected="selected">24x24</option>
+            <option value="32">32x32</option>
+            <option value="48">48x48</option>
+        </select>
+    宽 <input type="number" id="platSize" value="500" step="20" style="width:60px" /> y(下方) <input type="number" id="platY" value="170" step="10" style="width:60px" /> 颜色 <input type="color" id="platColor" value="#ffffff" />
+    <input type="checkbox" id="shadowOn" checked="checked" /> 点光源阴影 浓度 <input type="range" id="shadowDark" min="0" max="0.9" step="0.05" value="0.65" />
+    遮挡面预算 <select id="blockerBudget">
+        <option value="500">500</option>
+        <option value="1000">1000</option>
+        <option value="2000" selected="selected">2000</option>
+        <option value="4000">4000</option>
+    </select>
+    阴影算法 <select id="shadowMode">
+        <option value="ray" selected="selected">射线(逐三角求交)</option>
+        <option value="csm">立方体阴影图(6面R x R)</option>
+    </select>
+    图分辨率 <select id="csmR">
+        <option value="32">32</option>
+        <option value="64" selected="selected">64</option>
+        <option value="128">128</option>
+        <option value="256">256</option>
+    </select>
+    深度偏差 <input type="range" id="csmBias" min="0" max="8" step="0.5" value="1.5" /><span id="csmBiasVal">1.5</span>
+    <input type="checkbox" id="pixShadow" />逐像素遮罩(PCF)
+    PCF采样 <select id="pcfTaps">
+        <option value="1" selected="selected">1(硬边)</option>
+        <option value="4">4</option>
+        <option value="9">9</option>
+        <option value="16">16</option>
+    </select>
+    遮罩预算 <select id="maskBudget">
+        <option value="500">500</option>
+        <option value="1000" selected="selected">1000</option>
+        <option value="2000">2000</option>
+        <option value="4000">4000</option>
+    </select></label>
+    <div id="shadowStatus">白色平台:开 网格24x24 y=170 宽500 阴影:开 遮挡体:无</div>
+    <div id="lightStatus">光照:经典</div>
+    <button id="unloadModel" type="button">卸载模型</button>
+    <div id="fpsVal"></div>
+    <div id="modelStatus">模型:无</div>
+    <div id="status">状态:未初始化</div>
+</div>
+<script src="../lt_code.js"></script>
+<script src="../item/PseudoThreeD/core.js"></script>
+<script src="../item/PseudoThreeD/math.js"></script>
+<script src="../item/PseudoThreeD/objects.js"></script>
+<script src="../item/PseudoThreeD/renderer.js"></script>
+<script src="../item/PseudoThreeD/light.js"></script>
+<script src="../item/PseudoThreeD/Loader/objLoader.js"></script>
+<script src="../item/PseudoThreeD/Loader/glbLoader.js"></script>
+<script>
+var ready = false;
+var started = false;
+var E = null;
+var Loader = null;
+var light = "#ffffff";
+var bg = "#f8f8f8";
+var rotMode = "xy";
+var fpsOn = false;
+var mouseOn = false;
+var rotX = 0, rotY = 0, rotZ = 0;
+var userRotX = 0, userRotY = 0;
+var pos = { x: 0, y: 0 };
+var cube = null;
+var modelObj = null;
+var lastModel = null;
+var lastName = null;
+var budget = 0;
+var markersOn = false;
+var fitOn = true;
+var dragging = 0;
+var lastX = 0, lastY = 0;
+var frames = 0, windowStart = 0, fps = 0;
+var lightDirty = true;
+var rafLast = 0;
+var cubeVisible = true;
+var refLineVisible = true;
+var modelZoom = 1;
+var statusBase = "";
+var refLine = null;
+var lightMode = "classic";   // classic = 页面 tint;light = Light(light.js)逐面着色
+var lightMarkers = true;     // 在画面上把启用的点光源画成小圆点
+var platObj = null;          // 白色平台(一个 Tobject,每格一个 4 点 Tsurface)
+var platVisible = true;
+var platGrid = 24;
+var platSize = 500;
+var platY = 170;             // 引擎 y 向下,正值在模型下方
+var platColor = "#ffffff";
+var shadowOn = true;         // 点光源阴影(射线遮挡测试)
+var shadowDark = 0.65;
+var blockerBudget = 2000;
+var shadowMode = "ray";      // "ray" = 逐三角求交;"csm" = 立方体阴影图(逐点光源 6 面 R x R 最近深度图,O(1) 查询)
+var csmR = 64;               // CSM 每面分辨率
+var csmBias = 1.5;           // 深度偏差:受光点落在遮挡面上时靠它抬起阈值(替代 selfSkip)
+var pixShadow = false;         // 逐像素遮罩:renderer.shadowMask 把遮挡三角从灯投到接收面,裁剪到平台轮廓,taps 抖动 = PCF 软边(叠加半透明,不改 s.c)
+var pcfTaps = 1;              // PCF 采样灯位数(1/4/9/16 = 1x1/2x2/3x3/4x4 网格)
+var maskBudget = 1000;        // 遮罩三角预算(跨步抽样)
+var maskLast = null;          // 上一帧遮罩统计 {polys,tris,taps}
+var shadowProxy = null;      // 遮挡体:未细分原始模型的 Tobject(每帧同步 modelObj 的 transform,不参与渲染)
+var frameCount = 0;
+var L = null;                // light.js 的 PTD.Light(初始化后赋值)
+var UI = {};               // 光照 UI 元素缓存
+var texOn = true;
+var texLevel = 2;      // 三角重心网格细分倍数(每面 level 平方 块),Loader.subdivideModel
+var lastBase = null;   // 未细分的原始模型(rebuild 时用当前 texLevel 重新细分)
+var modelColorOn = false;
+var modelColorValue = "#999999";
+var texCache = {};   // 贴图字节签名 -> {w,h,data} (解码一次缓存,整块 getImageData)
+var lastTexApplied = 0;
+var texStatus = "";
+
+var NAMED = { black: [0, 0, 0], red: [255, 0, 0], white: [255, 255, 255], green: [0, 128, 0] };
+
+function toRgb(s) {
+    s = String(s).trim();
+    if (s.charAt(0) === "#") {
+        var h = s.slice(1);
+        if (h.length === 3) { h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2); }
+        var n = parseInt(h, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    var m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(s);
+    if (m != null) { return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)]; }
+    return NAMED[s.toLowerCase()] || [255, 255, 255];
+}
+
+/**光照 = 基色 × 光照色(逐通道乘,引擎无需改动)*/
+function tint(base, l) {
+    var a = toRgb(base), b = toRgb(l);
+    return "rgb(" + Math.round(a[0] * b[0] / 255) + "," + Math.round(a[1] * b[1] / 255) + "," + Math.round(a[2] * b[2] / 255) + ")";
+}
+
+function applyLight() {
+    var targets = E.sceneTargets();
+    for (var t = 0; t < targets.length; t++) {
+        var obj = targets[t];
+        if (obj.type === "Tline") { obj.setColor(tint(obj.baseColor, light)); }
+        var ls = obj.lines == null ? [] : obj.lines;
+        for (var k = 0; k < ls.length; k++) { ls[k].setColor(tint(ls[k].baseColor, light)); }
+        var ss = obj.surface == null ? [] : obj.surface;
+        for (var j = 0; j < ss.length; j++) { ss[j].setColor(tint(ss[j].baseColor, light)); }
+    }
+}
+
+function recordBase(obj) {
+    if (obj.baseColor == null) { obj.baseColor = obj.c; }
+    var ls = obj.lines == null ? [] : obj.lines;
+    for (var k = 0; k < ls.length; k++) { if (ls[k].baseColor == null) { ls[k].baseColor = ls[k].c; } }
+    var ss = obj.surface == null ? [] : obj.surface;
+    for (var j = 0; j < ss.length; j++) { if (ss[j].baseColor == null) { ss[j].baseColor = ss[j].c; } }
+}
+
+function setBg(color) {
+    bg = color;
+    if (E != null && E.cas != null && E.cas.style != null) {
+        E.cas.style.background = bg;
+    }
+}
+
+function nowMs() {
+    return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+}
+
+/**FPS:每满 1 s 统计一次;开关关闭时不显示*/
+function tickFps() {
+    if (!fpsOn) { return; }
+    var t = nowMs();
+    if (windowStart === 0) { windowStart = t; frames = 0; }
+    var dt = t - windowStart;
+    if (dt >= 1000) {
+        fps = Math.round(frames * 1000 / dt);
+        frames = 0;
+        windowStart = t;
+        document.getElementById("fpsVal").textContent = "FPS:" + fps + "(渲染 " + fps + " 帧/秒)";
+    }
+}
+
+function render() {
+    if (lightMode === "light" && L != null) {
+        syncShadowProxy();
+        // 每帧写入算法参数;CSM 图在 dirty 时重建(setBlockers 每帧使 dirty:2000 三角 R64 实测约 17 ms)
+        L.setShadow({ on: shadowOn, dark: shadowDark, maxFaces: blockerBudget, mode: shadowMode, csmR: csmR, csmBias: csmBias });
+        L.setBlockers(shadowOn && shadowProxy != null ? [shadowProxy] : []);
+        L.applyScene();
+        if (frameCount % 10 === 0) { setShadowStatus(); }
+    } else if (lightDirty) {
+        applyLight();
+        lightDirty = false;
+        setShadowStatus();
+    }
+    E.render();
+    if (lightMode === "light" && lightMarkers && L != null) {
+        L.markers(4);
+    }
+    // 逐像素遮罩:base 绘制之后叠加(引擎填充只读 s.c,遮罩是半透明叠加)
+    maskLast = null;
+    if (pixShadow && lightMode === "light" && L != null && shadowProxy != null && platVisible) {
+        var lp = null;
+        for (var i = 0; i < L.points.length; i++) { if (L.points[i].on) { lp = L.points[i]; break; } }
+        if (lp != null) {
+            var h = platSize / 2;
+            maskLast = E.shadowMask({ light: { x: lp.x, y: lp.y, z: lp.z }, planeY: platY, dark: shadowDark, taps: pcfTaps, budget: maskBudget, jitter: 12, blockers: [shadowProxy], clipWorld: [[{ x: -h, y: platY, z: -h }, { x: h, y: platY, z: -h }, { x: h, y: platY, z: h }, { x: -h, y: platY, z: h }]] });
+        }
+    }
+    frameCount++;
+    frames++;
+    tickFps();
+}
+
+/**自增量由旋转模式决定(关闭=0),按 dt 秒缩放(基准 50ms/帧时 +2,+1),再叠加鼠标用户角度*/
+function stepRotation(dt) {
+    var steps = dt * 20;
+    if (rotMode === "x") { rotX += 2 * steps; }
+    else if (rotMode === "y") { rotY += 1 * steps; }
+    else if (rotMode === "z") { rotZ += 1 * steps; }
+    else if (rotMode === "xy") { rotX += 2 * steps; rotY += 1 * steps; }
+    applyPose();
+}
+
+/**当前激活对象:有模型就是模型,没有就是页面 demo cube(自转/鼠标都写它)*/
+function activeObj() {
+    return modelObj != null ? modelObj : cube.Tobject;
+}
+
+function applyPose() {
+    var o = activeObj();
+    o.setEulerAngle(rotX + userRotX, rotY + userRotY, rotZ);
+    o.transform.position.x = pos.x;
+    o.transform.position.y = pos.y;
+}
+
+/**激活对象的名字:模型用页面记录的文件名(lastName),无模型时 cube*/
+function activeName() {
+    return modelObj != null ? lastName : "cube";
+}
+
+/**鼠标:左键拖拽=旋转(横拖Y轴,竖拖X轴),右键拖拽=位置(画布y与world y同向)*/
+function onDown(e) {
+    if (!mouseOn) { return; }
+    dragging = e.button === 2 ? 2 : 1;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (typeof e.preventDefault === "function") { e.preventDefault(); }
+}
+
+function onMove(e) {
+    if (dragging === 0 || !mouseOn) { return; }
+    var dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (dragging === 1) { userRotY += dx * 0.5; userRotX += dy * 0.5; }
+    else { pos.x += dx; pos.y += dy; }
+    applyPose();
+    document.getElementById("status").textContent = "鼠标" + (dragging === 1 ? "旋转" : "移动") + "→" + activeName();
+    render();
+}
+
+function onUp(e) {
+    dragging = 0;
+}
+
+function onContext(e) {
+    if (mouseOn && typeof e.preventDefault === "function") { e.preventDefault(); }
+}
+
+/**rAF 渲染循环:50ms setInterval(=20fps)的替代;tab 隐藏时 dt 上限 0.25s 防角度突跳*/
+function rafLoop() {
+    var t = nowMs();
+    var dt = rafLast === 0 ? 0 : (t - rafLast) / 1000;
+    rafLast = t;
+    if (dt > 0.25) { dt = 0; }
+    if (dt > 0) { stepRotation(dt); }
+    render();
+    requestAnimationFrame(rafLoop);
+}
+
+/**模型原始包围盒最大边长,用于自适应缩放*/
+function rawMaxDim(model) {
+    var m = 0;
+    for (var i = 0; i < model.points.length; i++) {
+        var p = model.points[i];
+        if (Math.abs(p.x) > m) { m = Math.abs(p.x); }
+        if (Math.abs(p.y) > m) { m = Math.abs(p.y); }
+        if (Math.abs(p.z) > m) { m = Math.abs(p.z); }
+    }
+    return m * 2;
+}
+
+/**贴图字节签名(长度 + 前16字节),用于缓存解码结果*/
+function texKey(bytes) {
+    var s = bytes.length + ":";
+    var i;
+    for (i = 0; i < 16 && i < bytes.length; i++) { s += bytes[i] + ","; }
+    return s;
+}
+
+/**把解码出的位图( bitmap/Image )整块读进内存:一次 getImageData,逐面采样不再逐像素调用*/
+function grab(src) {
+    var w = src.width, h = src.height;
+    if (w === 0 || h === 0) { return null; }
+    var c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    var ctx = c.getContext("2d");
+    ctx.drawImage(src, 0, 0);
+    return { w: w, h: h, data: ctx.getImageData(0, 0, w, h).data };
+}
+
+/**解码一张贴图:优先 createImageBitmap(blob),回退 blob: URL + Image(都不用 fetch,file:// 可用)*/
+function decodeTexture(bytes, mime, cb) {
+    var key = texKey(bytes);
+    if (texCache[key] != null) { cb(texCache[key]); return; }
+    var blob = new Blob([bytes], { type: mime == null ? "image/png" : mime });
+    var done = function (t) { texCache[key] = t; cb(t); };
+    if (typeof createImageBitmap === "function") {
+        createImageBitmap(blob).then(function (bmp) { done(grab(bmp)); }, function () { legacyDecode(blob, done); });
+    } else {
+        legacyDecode(blob, done);
+    }
+}
+
+function legacyDecode(blob, cb) {
+    if (typeof URL === "undefined" || URL.createObjectURL == null) { cb(null); return; }
+    var url = URL.createObjectURL(blob);
+    var img = new Image();
+    img.onload = function () { cb(grab(img)); if (URL.revokeObjectURL != null) { URL.revokeObjectURL(url); } };
+    img.onerror = function () { cb(null); };
+    img.src = url;
+}
+
+/**解码模型全部贴图;cb(成功数)*/
+function decodeAll(model, cb) {
+    var total = model.textures.length;
+    var doneCount = 0, okCount = 0;
+    if (total === 0) { cb(0); return; }
+    var i;
+    for (i = 0; i < total; i++) {
+        (function (idx) {
+            decodeTexture(model.textures[idx].bytes, model.textures[idx].mime, function (t) {
+                if (t != null) { okCount++; }
+                doneCount++;
+                if (doneCount === total) { cb(okCount); }
+            });
+        })(i);
+    }
+}
+
+function rgbHex(r, g, b) {
+    function h(v) {
+        var n = Math.round(v);
+        if (n < 0) { n = 0; }
+        if (n > 255) { n = 255; }
+        var s = n.toString(16);
+        return s.length === 1 ? "0" + s : s;
+    }
+    return "#" + h(r) + h(g) + h(b);
+}
+
+/**双线性采样贴图一点(glTF UV 原点左上:x=u*w-0.5,y=v*h-0.5);全透明像素权重记 0*/
+function sampleBilinear(tex, u, v) {
+    var x = u * tex.w - 0.5, y = v * tex.h - 0.5;
+    var x0 = Math.floor(x), y0 = Math.floor(y);
+    var fx = x - x0, fy = y - y0;
+    var x1 = x0 + 1, y1 = y0 + 1;
+    if (x0 < 0) { x0 = 0; }
+    if (x1 > tex.w - 1) { x1 = tex.w - 1; }
+    if (y0 < 0) { y0 = 0; }
+    if (y1 > tex.h - 1) { y1 = tex.h - 1; }
+    var w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+    var sum = 0, rr = 0, gg = 0, bb = 0, q;
+    var px00 = (y0 * tex.w + x0) * 4, px10 = (y0 * tex.w + x1) * 4, px01 = (y1 * tex.w + x0) * 4, px11 = (y1 * tex.w + x1) * 4;
+    var ws = [w00, w10, w01, w11], ps = [px00, px10, px01, px11];
+    for (q = 0; q < 4; q++) {
+        var a = tex.data[ps[q] + 3];
+        if (a === 0) { continue; }
+        var wgt = ws[q] * a / 255;
+        if (wgt <= 0) { continue; }
+        rr += tex.data[ps[q]] * wgt;
+        gg += tex.data[ps[q] + 1] * wgt;
+        bb += tex.data[ps[q] + 2] * wgt;
+        sum += wgt;
+    }
+    if (sum <= 0) { return null; }
+    return rgbHex(rr / sum, gg / sum, bb / sum);
+}
+
+/**一个三角的面色:三角重心 UV 的双线性采样(细分后小三角 UV 跨度小,取色接近连续)*/
+function sampleFace(model, faceIndex, tex) {
+    var f = model.faces[faceIndex];
+    var u = 0, v = 0, n = 0, i;
+    for (i = 0; i < f.length; i++) {
+        var uv = model.uvs[f[i]];
+        if (uv == null) { continue; }
+        u += uv.x;
+        v += uv.y;
+        n++;
+    }
+    if (n === 0) { return null; }
+    return sampleBilinear(tex, u / n, v / n);
+}
+
+/**面色优先级:贴图采样 > baseColorFactor > 模型颜色(开关开) > 引擎默认 #999*/
+function paintFaces() {
+    if (modelObj == null || lastModel == null) { return; }
+    var m = lastModel;
+    var sur = modelObj.surface;
+    var fi = modelObj.faceIndex;
+    var i, k, hex, applied = 0;
+    for (i = 0; i < sur.length; i++) {
+        k = fi[i];
+        hex = null;
+        if (texOn && m.uvs != null && m.textures != null && m.faceTex != null && m.faceTex[k] >= 0) {
+            var tex = texCache[texKey(m.textures[m.faceTex[k]].bytes)];
+            if (tex != null) {
+                hex = sampleFace(m, k, tex);
+                if (hex != null) { applied++; }
+            }
+        }
+        if (hex == null && m.faceColors != null && m.faceColors[k] != null) { hex = m.faceColors[k]; }
+        if (hex == null && modelColorOn) { hex = modelColorValue; }
+        if (hex == null) { hex = "#999"; }
+        sur[i].baseColor = hex;
+        sur[i].c = tint(hex, light);
+    }
+    lastTexApplied = applied;
+}
+
+/**状态行的贴图段(开关切换后重算,着色面数取自最近一次 paintFaces)*/
+function refreshTexStatus() {
+    if (lastModel != null && lastModel.textures != null && lastModel.textures.length > 0) {
+        texStatus = texOn ? " 贴图着色面" + lastTexApplied : " 贴图关闭";
+    }
+}
+
+function modelStatusLine() {
+    return statusBase + " 缩放" + fmtZoom(modelZoom) + texStatus + (modelColorOn ? " 模型色" + modelColorValue : "");
+}
+
+function setStatusModel(txt) {
+    document.getElementById("modelStatus").textContent = txt;
+}
+
+/**把解析好的模型挂进场景(先卸载旧模型);面数预算/点标记/自适应按当前UI*/
+function addModel(model, srcName, keepZoom) {
+    removeModel();
+    lastBase = model;
+    lastName = srcName;
+    if (keepZoom !== true) { modelZoom = 1; }
+    // 细分只在"贴图开着 + 模型有UV + 有内嵌贴图"时做(位置与UV线性插值,见 Loader.subdivideModel)
+    var srcModel = model;
+    var level = 1;
+    if (texOn && texLevel > 1 && model.uvs != null && model.textures != null && model.textures.length > 0) {
+        srcModel = Loader.subdivideModel(model, texLevel);
+        level = texLevel;
+    }
+    lastModel = srcModel;
+    var s = 1;
+    if (fitOn) {
+        var dim = rawMaxDim(srcModel);
+        if (dim > 0) { s = 300 / dim; }
+    }
+    modelObj = Loader.toTobject(srcModel, { scale: s, markers: markersOn, maxTriangles: budget });
+    recordBase(modelObj);
+    // 阴影遮挡体用未细分的原始模型(Tobject 构造会注册进 PTD.objects,这里立刻注销,只当几何用不渲染)
+    shadowProxy = Loader.toTobject(model, { scale: s, markers: false, maxTriangles: 0 });
+    delete E.objects[shadowProxy.UUID];
+    // selfOf:这个代理是 modelObj 的投影体,模型自己的面不计算被自己遮挡(见 light.js rayHit)
+    shadowProxy.selfOf = modelObj;
+    // 加载模型时自动隐藏 cube(页面 demo cube 与模型是两个独立 Tobject,sceneTargets 都会画)
+    document.getElementById("cubeOn").checked = false;
+    setCubeVisible(false);
+    var st = model.stats;
+    statusBase = "模型:" + srcName + " 顶点" + st.vertices + " 三角" + st.triangles + " 已渲染面" + modelObj.surface.length + " scale=" + Math.round(s * 100) / 100 + (budget > 0 ? " 预算" + budget : "") + (level > 1 ? " 细分x" + level : "");
+    texStatus = "";
+    applyZoom();
+    paintFaces();
+    setStatusModel(modelStatusLine());
+    render();
+    if (texOn && srcModel.textures != null && srcModel.textures.length > 0) {
+        decodeAll(srcModel, function (ok) {
+            paintFaces();
+            texStatus = " 贴图" + ok + "/" + srcModel.textures.length + " 已着色面" + lastTexApplied;
+            setStatusModel(modelStatusLine());
+            render();
+        });
+    }
+}
+
+function rebuildModel() {
+    if (lastBase != null) {
+        addModel(lastBase, lastName, true);
+    }
+}
+
+/**从registry移除:引擎sceneTargets按objects注册表取,删键即消失*/
+function removeModel() {
+    if (modelObj != null) {
+        delete E.objects[modelObj.UUID];
+        modelObj = null;
+        shadowProxy = null;
+        statusBase = "";
+        texStatus = "";
+        lastTexApplied = 0;
+        setStatusModel("模型:无");
+        // 卸载模型后恢复 cube 显示
+        document.getElementById("cubeOn").checked = true;
+        setCubeVisible(true);
+    }
+}
+
+/**预置模型 -> .data.js(用 <script> 注入:file:// 协议下 fetch/XHR 被浏览器禁止,script 标签不受此限制)
+ * 注册表约定见 Loader/samples/make_preset_data.js:window.__PTD_PRESET[name] = {encoding:'text'|'b64', data}
+ */
+var PRESET_SRC = {
+    'cow.obj': '../item/PseudoThreeD/Loader/models/cow.obj.data.js',
+    'beast.obj': '../item/PseudoThreeD/Loader/models/beast.obj.data.js',
+    'Fox.glb': '../item/PseudoThreeD/Loader/models/Fox.glb.data.js',
+    'cube.obj': '../item/PseudoThreeD/Loader/models/cube.obj.data.js',
+    'cube.glb': '../item/PseudoThreeD/Loader/models/cube.glb.data.js'
+};
+
+function loadScript(src, cb) {
+    var s = document.createElement('script');
+    s.onload = function () { cb(true); };
+    s.onerror = function () { cb(false); };
+    s.src = src;
+    document.head.appendChild(s);
+}
+
+/**注册表里的模型 -> 解析 -> 入场景(b64 走 base64 解码成 Uint8Array 再 parseGlb)
+ */
+function addPresetModel(name) {
+    var e = window.__PTD_PRESET == null ? null : window.__PTD_PRESET[name];
+    if (e == null) {
+        setStatusModel('模型加载失败:注册表里没有 ' + name);
+        return;
+    }
+    if (e.encoding === 'b64') {
+        var bin = atob(e.data);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { arr[i] = bin.charCodeAt(i); }
+        addModel(Loader.parseGlb(arr), name);
+    } else {
+        addModel(Loader.parseObj(e.data), name);
+    }
+}
+
+function loadPreset(name) {
+    var src = PRESET_SRC[name];
+    if (src == null) {
+        setStatusModel('模型:未知预置 ' + name);
+        return;
+    }
+    if (window.__PTD_PRESET != null && window.__PTD_PRESET[name] != null) {
+        addPresetModel(name);
+        return;
+    }
+    setStatusModel('模型:加载中 ' + name);
+    loadScript(src, function (ok) {
+        if (ok !== true) {
+            setStatusModel('模型加载失败:脚本注入失败 ' + src);
+            return;
+        }
+        addPresetModel(name);
+    });
+}
+
+function loadFromFile(file) {
+    var fr = new FileReader();
+    var name = file.name;
+    setStatusModel("模型:读取中 " + name);
+    if (/\.glb$/i.test(name)) {
+        fr.onload = function () {
+            try { addModel(Loader.parseGlb(fr.result), name); } catch (e) { setStatusModel("模型加载失败:" + e.message); }
+        };
+        fr.readAsArrayBuffer(file);
+    } else {
+        fr.onload = function () {
+            try { addModel(Loader.parseObj(fr.result), name); } catch (e) { setStatusModel("模型加载失败:" + e.message); }
+        };
+        fr.readAsText(file);
+    }
+}
+
+/**cube 显隐:引擎 sceneTargets 按 objects 注册表取,删键即消失(注册表加回同一对象即恢复)*/
+function setCubeVisible(v) {
+    cubeVisible = v === true;
+    if (cubeVisible) {
+        E.objects[cube.Tobject.UUID] = cube.Tobject;
+    } else {
+        delete E.objects[cube.Tobject.UUID];
+    }
+}
+
+/**绿色参考线显隐(standalone Tline 注册在 PTD.lines)*/
+function setRefLineVisible(v) {
+    refLineVisible = v === true;
+    if (refLineVisible) {
+        E.lines[refLine.UUID] = refLine;
+    } else {
+        delete E.lines[refLine.UUID];
+    }
+}
+
+function fmtZoom(z) {
+    return Math.round(z * 100) / 100;
+}
+
+/**滚轮缩放模型:引擎 applyMap 逐轴乘 transform.scale(引擎无需改动)*/
+function applyZoom() {
+    if (modelObj == null) { return; }
+    modelObj.transform.scale.x = modelZoom;
+    modelObj.transform.scale.y = modelZoom;
+    modelObj.transform.scale.z = modelZoom;
+    setStatusModel(statusBase + " 缩放" + fmtZoom(modelZoom));
+}
+
+function onWheel(e) {
+    if (modelObj == null) { return; }
+    if (typeof e.preventDefault === "function") { e.preventDefault(); }
+    var f = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    var z = modelZoom * f;
+    if (z < 0.02) { z = 0.02; }
+    if (z > 50) { z = 50; }
+    modelZoom = z;
+    applyZoom();
+    render();
+}
+/**光照状态行(模式 + Light.summary + 标记/双面)*/
+function lightStatusLine() {
+    var mode = lightMode === "light" ? "光源(light.js)" : "经典(tint)";
+    return "光照模式:" + mode + " " + (L == null ? "" : L.summary()) + " 标记:" + (lightMarkers ? "开" : "关") + " 双面受光:" + (L == null ? "" : (L.twoSided ? "开" : "关"));
+}
+
+function setLightStatus() {
+    document.getElementById("lightStatus").textContent = lightStatusLine();
+}
+
+/**把 UI 上的环境光/方向光/双面开关同步进 Light(light.js)*/
+function syncGlobalLight() {
+    if (L == null) { return; }
+    L.setAmbient({ color: UI.ambColor.value, intensity: parseFloat(UI.ambInt.value), on: UI.ambOn.checked === true });
+    L.setDir({ x: parseFloat(UI.dirX.value) || 0, y: parseFloat(UI.dirY.value) || 0, z: parseFloat(UI.dirZ.value) || 0, color: UI.dirColor.value, intensity: parseFloat(UI.dirInt.value), on: UI.dirOn.checked === true });
+    L.twoSided = UI.twoSided.checked === true;
+    L.setShadow({ dark: parseFloat(UI.shadowDark.value), maxFaces: parseInt(UI.blockerBudget.value, 10) || 0 });
+    L.enabled = lightMode === "light";
+    lightDirty = true;
+    setLightStatus();
+}
+
+function numBox(v) {
+    var n = document.createElement("input");
+    n.type = "number";
+    n.step = "10";
+    n.value = String(v);
+    n.style.width = "64px";
+    return n;
+}
+
+/**一个点光源的行 UI(启用/名称/颜色/强度/半径/x,y/z/删除);改动即写回 Light 的点光源对象*/
+function lightRow(p) {
+    var d = document.createElement("div");
+    var on = document.createElement("input");
+    on.type = "checkbox";
+    on.checked = p.on === true;
+    var nm = document.createElement("span");
+    nm.textContent = p.name;
+    var color = document.createElement("input");
+    color.type = "color";
+    color.value = p.color;
+    var inten = document.createElement("input");
+    inten.type = "range";
+    inten.min = "0";
+    inten.max = "2";
+    inten.step = "0.05";
+    inten.value = String(p.intensity);
+    var rad = document.createElement("input");
+    rad.type = "range";
+    rad.min = "20";
+    rad.max = "1200";
+    rad.step = "10";
+    rad.value = String(p.radius);
+    var x = numBox(p.x), y = numBox(p.y), z = numBox(p.z);
+    var del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "删除";
+    function dirty() { lightDirty = true; if (L != null) { L.dirty = true; } setLightStatus(); render(); }
+    on.onchange = function () { p.on = on.checked === true; dirty(); };
+    color.onchange = function () { p.color = color.value; dirty(); };
+    inten.oninput = function () { p.intensity = parseFloat(inten.value); dirty(); };
+    rad.oninput = function () { p.radius = parseFloat(rad.value); dirty(); };
+    x.oninput = function () { p.x = parseFloat(x.value) || 0; dirty(); };
+    y.oninput = function () { p.y = parseFloat(y.value) || 0; dirty(); };
+    z.oninput = function () { p.z = parseFloat(z.value) || 0; dirty(); };
+    del.onclick = function () { L.remove(p.id); renderLightRows(); dirty(); };
+    d.appendChild(on);
+    d.appendChild(nm);
+    d.appendChild(document.createTextNode(" 颜色 "));
+    d.appendChild(color);
+    d.appendChild(document.createTextNode(" 强度 "));
+    d.appendChild(inten);
+    d.appendChild(document.createTextNode(" 半径 "));
+    d.appendChild(rad);
+    d.appendChild(document.createTextNode(" x "));
+    d.appendChild(x);
+    d.appendChild(document.createTextNode(" y "));
+    d.appendChild(y);
+    d.appendChild(document.createTextNode(" z "));
+    d.appendChild(z);
+    d.appendChild(document.createTextNode(" "));
+    d.appendChild(del);
+    return d;
+}
+
+function renderLightRows() {
+    if (L == null) { return; }
+    var host = UI.lightList;
+    host.innerHTML = "";
+    var i;
+    for (i = 0; i < L.points.length; i++) { host.appendChild(lightRow(L.points[i])); }
+    setLightStatus();
+}
+
+/**光照 UI 绑定(在 started 块里调用;lightMode 默认 classic,行为与旧版一致)*/
+/**light.js 的 Light 是 class(与引擎 Tline/Tsurface 写法一致),这里实例化为页面光源场景*/
+function bindLightUI() {
+    L = new E.Light();
+    L.reset();
+    UI.lightMode = document.getElementById("lightMode");
+    UI.ambOn = document.getElementById("ambOn");
+    UI.ambColor = document.getElementById("ambColor");
+    UI.ambInt = document.getElementById("ambInt");
+    UI.dirOn = document.getElementById("dirOn");
+    UI.dirX = document.getElementById("dirX");
+    UI.dirY = document.getElementById("dirY");
+    UI.dirZ = document.getElementById("dirZ");
+    UI.dirColor = document.getElementById("dirColor");
+    UI.dirInt = document.getElementById("dirInt");
+    UI.lightMarkers = document.getElementById("lightMarkers");
+    UI.twoSided = document.getElementById("twoSided");
+    UI.lightList = document.getElementById("lightList");
+    UI.addLight = document.getElementById("addLight");
+    UI.clearLights = document.getElementById("clearLights");
+    UI.resetLight = document.getElementById("resetLight");
+    var inputs = [UI.ambOn, UI.ambColor, UI.ambInt, UI.dirOn, UI.dirX, UI.dirY, UI.dirZ, UI.dirColor, UI.dirInt, UI.twoSided];
+    var i;
+    for (i = 0; i < inputs.length; i++) {
+        inputs[i].addEventListener("input", function () { syncGlobalLight(); render(); });
+    }
+    UI.lightMode.addEventListener("change", function () {
+        lightMode = UI.lightMode.value;
+        L.enabled = lightMode === "light";
+        lightDirty = true;
+        setLightStatus();
+        render();
+    });
+    UI.lightMarkers.addEventListener("change", function () {
+        lightMarkers = UI.lightMarkers.checked === true;
+        setLightStatus();
+        render();
+    });
+    UI.addLight.addEventListener("click", function () {
+        L.addPoint({ x: 0, y: 0, z: -100, color: "#ff8800", intensity: 1, radius: 300, name: "点光" + (L.points.length + 1) });
+        renderLightRows();
+        lightDirty = true;
+        render();
+    });
+    UI.clearLights.addEventListener("click", function () {
+        L.clear();
+        renderLightRows();
+        lightDirty = true;
+        render();
+    });
+    UI.resetLight.addEventListener("click", function () {
+        L.reset();
+        UI.ambColor.value = "#ffffff";
+        UI.ambInt.value = "0.35";
+        UI.ambOn.checked = true;
+        UI.dirX.value = "0";
+        UI.dirY.value = "-0.4";
+        UI.dirZ.value = "-1";
+        UI.dirColor.value = "#ffffff";
+        UI.dirInt.value = "0.65";
+        UI.dirOn.checked = true;
+        UI.twoSided.checked = true;
+        shadowOn = true;
+        shadowDark = 0.65;
+        blockerBudget = 2000;
+        shadowMode = "ray";
+        csmR = 64;
+        csmBias = 1.5;
+        pixShadow = false;
+        pcfTaps = 1;
+        maskBudget = 1000;
+        UI.shadowOn.checked = true;
+        UI.shadowDark.value = "0.65";
+        UI.blockerBudget.value = "2000";
+        UI.shadowMode.value = "ray";
+        UI.csmR.value = "64";
+        UI.csmBias.value = "1.5";
+        UI.csmBiasVal.textContent = "1.5";
+        UI.pixShadow.checked = false;
+        UI.pcfTaps.value = "1";
+        UI.maskBudget.value = "1000";
+        L.setShadow({ on: true, dark: 0.65, dirShadow: true, maxFaces: 2000 });
+        renderLightRows();
+        setShadowStatus();
+        lightDirty = true;
+        render();
+    });
+    renderLightRows();
+}
+
+/**白色平台:一个 Tobject(位置 y = platY)+ 每格一个 4 点 Tsurface(引擎单色多边形);基色白色走 recordBase*/
+function buildPlatform() {
+    if (platObj != null) {
+        delete E.objects[platObj.UUID];
+        platObj = null;
+    }
+    var n = platGrid, half = platSize / 2, step = platSize / n;
+    var obj = new E.Tobject(0, platY, 0, 0, 0, 0);
+    var grid = [], i, j;
+    for (i = 0; i <= n; i++) {
+        for (j = 0; j <= n; j++) { grid.push(new E.vector3(-half + i * step, 0, -half + j * step)); }
+    }
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < n; j++) {
+            var a = grid[j * (n + 1) + i], b = grid[j * (n + 1) + i + 1], c = grid[(j + 1) * (n + 1) + i + 1], d = grid[(j + 1) * (n + 1) + i];
+            obj.surface.push(new E.Tsurface(obj.UUID, platColor, a, b, c, d));
+        }
+    }
+    recordBase(obj);
+    platObj = obj;
+    setPlatVisible(platVisible);
+}
+
+/**平台显隐:注册表增删键(与 cube/参考线同一手法)*/
+function setPlatVisible(v) {
+    platVisible = v === true;
+    if (platObj == null) { return; }
+    if (platVisible) {
+        E.objects[platObj.UUID] = platObj;
+    } else {
+        delete E.objects[platObj.UUID];
+    }
+}
+
+/**遮挡体是未细分的原始模型(细分只提高取色分辨率,遮挡测试不需要那么多面);每帧把 modelObj 的 transform 抄过来,世界位置一致*/
+function syncShadowProxy() {
+    if (shadowProxy == null || modelObj == null) { return; }
+    var a = modelObj.transform, b = shadowProxy.transform;
+    b.scale.x = a.scale.x;
+    b.scale.y = a.scale.y;
+    b.scale.z = a.scale.z;
+    b.eulerAngle.x = a.eulerAngle.x;
+    b.eulerAngle.y = a.eulerAngle.y;
+    b.eulerAngle.z = a.eulerAngle.z;
+    b.position.x = a.position.x;
+    b.position.y = a.position.y;
+    b.position.z = a.position.z;
+}
+
+function shadowStatusLine() {
+    var st = L == null ? null : L.shadowStats();
+    return "白色平台:" + (platVisible ? "开" : "关") + " 网格" + platGrid + "x" + platGrid + " y=" + platY + " 宽" + platSize +
+        " 阴影:" + (shadowOn ? "开 浓度" + shadowDark : "关") + " 遮挡体:" + (shadowProxy != null ? lastName + " 面" + shadowProxy.surface.length : "无") +
+        (st == null ? "" : " 算法" + st.mode + (st.mode === "csm" ? " R" + st.csmR + " 偏差" + st.csmBias : "") + " 遮挡三角" + st.tri + " 本帧阴影面" + st.blocked + "/" + st.faces) +
+        (maskLast == null ? "" : " 逐像素遮罩" + maskLast.polys + "块 taps" + maskLast.taps + " 预算" + maskLast.tris);
+}
+
+function setShadowStatus() {
+    document.getElementById("shadowStatus").textContent = shadowStatusLine();
+}
+
+/**平台与阴影控件绑定(在 started 块里调用)*/
+function bindPlatformUI() {
+    UI.platOn = document.getElementById("platOn");
+    UI.platGrid = document.getElementById("platGrid");
+    UI.platSize = document.getElementById("platSize");
+    UI.platY = document.getElementById("platY");
+    UI.platColor = document.getElementById("platColor");
+    UI.shadowOn = document.getElementById("shadowOn");
+    UI.shadowDark = document.getElementById("shadowDark");
+    UI.blockerBudget = document.getElementById("blockerBudget");
+    UI.shadowMode = document.getElementById("shadowMode");
+    UI.csmR = document.getElementById("csmR");
+    UI.csmBias = document.getElementById("csmBias");
+    UI.csmBiasVal = document.getElementById("csmBiasVal");
+    UI.pixShadow = document.getElementById("pixShadow");
+    UI.pcfTaps = document.getElementById("pcfTaps");
+    UI.maskBudget = document.getElementById("maskBudget");
+    UI.platOn.addEventListener("change", function () { setPlatVisible(UI.platOn.checked === true); setShadowStatus(); render(); });
+    UI.platGrid.addEventListener("change", function () { platGrid = parseInt(UI.platGrid.value, 10) || 8; buildPlatform(); setShadowStatus(); render(); });
+    UI.platSize.addEventListener("input", function () { platSize = parseFloat(UI.platSize.value) || 500; buildPlatform(); setShadowStatus(); render(); });
+    UI.platY.addEventListener("input", function () { platY = parseFloat(UI.platY.value) || 0; buildPlatform(); setShadowStatus(); render(); });
+    UI.platColor.addEventListener("input", function () { platColor = UI.platColor.value; buildPlatform(); setShadowStatus(); render(); });
+    UI.shadowOn.addEventListener("change", function () { shadowOn = UI.shadowOn.checked === true; if (L != null) { L.setShadow({ on: shadowOn }); } setShadowStatus(); render(); });
+    UI.shadowDark.addEventListener("input", function () { shadowDark = parseFloat(UI.shadowDark.value); if (L != null) { L.setShadow({ dark: shadowDark }); } render(); });
+    UI.blockerBudget.addEventListener("change", function () { blockerBudget = parseInt(UI.blockerBudget.value, 10) || 0; if (L != null) { L.setShadow({ maxFaces: blockerBudget }); } setShadowStatus(); render(); });
+    UI.shadowMode.addEventListener("change", function () { shadowMode = UI.shadowMode.value === "csm" ? "csm" : "ray"; if (L != null) { L.setShadow({ mode: shadowMode }); } setShadowStatus(); render(); });
+    UI.csmR.addEventListener("change", function () { csmR = parseInt(UI.csmR.value, 10) || 64; if (L != null) { L.setShadow({ csmR: csmR }); } setShadowStatus(); render(); });
+    UI.csmBias.addEventListener("input", function () { csmBias = parseFloat(UI.csmBias.value); UI.csmBiasVal.textContent = csmBias; if (L != null) { L.setShadow({ csmBias: csmBias }); } render(); });
+    UI.pixShadow.addEventListener("change", function () { pixShadow = UI.pixShadow.checked === true; setShadowStatus(); render(); });
+    UI.pcfTaps.addEventListener("change", function () { pcfTaps = parseInt(UI.pcfTaps.value, 10) || 1; render(); });
+    UI.maskBudget.addEventListener("change", function () { maskBudget = parseInt(UI.maskBudget.value, 10) || 0; render(); });
+    setShadowStatus();
+}
+
+lt_code.onload = function(){
+    lt_code.init("PTD");
+    lt_code.variable.addRun(function () {
+        if (!ready) {
+            ready = true;
+            E = lt_code.PseudoThreeD;
+            E.init(800, 600);
+            /**cube中心(0,0,0)投影正好落在画布中心(400,300)*/
+            E.setCamera(new E.vector3(0, 0, -300), new E.vector3(0, 0, 0));
+            setBg(bg);
+            document.getElementById("status").textContent = "状态:已初始化,cube 中心 = 画布中心(400,300)";
+        }
+        return ready;
+    });
+    lt_code.variable.addRun(function () {
+        if (!ready) {
+            return false;
+        }
+        if (started) {
+            return true;
+        }
+        started = true;
+        cube = new E.cubeTobject(120, 120, 120, 0, 0, 0);
+        //独立线(standalone时registry)
+        refLine = new E.Tline(null, 2, "#0a0", -160, -160, 250, 160, -160, 250);
+        var line = refLine;
+        recordBase(cube.Tobject);
+        recordBase(line);
+        document.getElementById("lightColor").addEventListener("input", function () {
+            light = this.value;
+            lightDirty = true;
+            render();
+        });
+        document.getElementById("bgColor").addEventListener("input", function () {
+            setBg(this.value);
+            render();
+        });
+        document.getElementById("rotMode").addEventListener("change", function () {
+            rotMode = this.value;
+                document.getElementById("status").textContent = "旋转模式:" + rotMode + " →" + activeName();
+            render();
+        });
+        document.getElementById("fpsOn").addEventListener("change", function () {
+            fpsOn = this.checked === true;
+            windowStart = 0;
+            frames = 0;
+            document.getElementById("fpsVal").textContent = fpsOn ? "FPS:统计中…" : "";
+        });
+        document.getElementById("mouseOn").addEventListener("change", function () {
+            mouseOn = this.checked === true;
+            dragging = 0;
+            document.getElementById("status").textContent = "鼠标操作:" + (mouseOn ? "开(左键旋转/右键移动)" : "关");
+        });
+        Loader = E.Loader;
+        bindLightUI();
+        buildPlatform();
+        bindPlatformUI();
+        document.getElementById("modelSel").addEventListener("change", function () {
+            if (this.value === "") {
+                removeModel();
+            } else {
+                loadPreset(this.value);
+            }
+        });
+        document.getElementById("modelFile").addEventListener("change", function () {
+            if (this.files.length > 0) {
+                loadFromFile(this.files[0]);
+            }
+        });
+        document.getElementById("triBudget").addEventListener("change", function () {
+            budget = parseInt(this.value, 10) || 0;
+            rebuildModel();
+        });
+        document.getElementById("markersOn").addEventListener("change", function () {
+            markersOn = this.checked === true;
+            rebuildModel();
+        });
+        document.getElementById("fitOn").addEventListener("change", function () {
+            fitOn = this.checked === true;
+            rebuildModel();
+        });
+        document.getElementById("cubeOn").addEventListener("change", function () {
+            setCubeVisible(this.checked === true);
+            render();
+        });
+        document.getElementById("refLineOn").addEventListener("change", function () {
+            setRefLineVisible(this.checked === true);
+            render();
+        });
+        document.getElementById("texLevel").addEventListener("change", function () {
+            texLevel = parseInt(this.value, 10);
+            if (isNaN(texLevel) || texLevel < 1) { texLevel = 1; }
+            rebuildModel();
+        });
+        document.getElementById("texOn").addEventListener("change", function () {
+            texOn = this.checked === true;
+            paintFaces();
+            refreshTexStatus();
+            setStatusModel(modelStatusLine());
+            render();
+        });
+        document.getElementById("modelColorOn").addEventListener("change", function () {
+            modelColorOn = this.checked === true;
+            paintFaces();
+            refreshTexStatus();
+            setStatusModel(modelStatusLine());
+            render();
+        });
+        document.getElementById("modelColor").addEventListener("input", function () {
+            modelColorValue = this.value;
+            if (modelColorOn) {
+                paintFaces();
+                setStatusModel(modelStatusLine());
+                render();
+            }
+        });
+        document.getElementById("unloadModel").addEventListener("click", function () {
+            removeModel();
+            document.getElementById("modelSel").value = "";
+            render();
+        });
+        E.cas.addEventListener("mousedown", onDown);
+        E.cas.addEventListener("mousemove", onMove);
+        E.cas.addEventListener("mouseup", onUp);
+        E.cas.addEventListener("mouseleave", onUp);
+        E.cas.addEventListener("contextmenu", onContext);
+        /**滚轮缩放模型(非 passive,需要 preventDefault 阻止页面滚动)*/
+        E.cas.addEventListener("wheel", onWheel, { passive: false });
+        /**性能优化:50ms setInterval(=20fps) -> requestAnimationFrame + delta-time*/
+        rafLoop();
+        return true;
+    });
+}
+</script>
+</body>
+</html>

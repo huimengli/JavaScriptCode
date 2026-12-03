@@ -1,0 +1,85 @@
+# todo — PseudoThreeD
+
+- [x] 2026-10-19-17-23-26 implement virtual 3D engine (Canvas 2D) in item\PseudoThreeD\ (→ records/2026-10-19-17-23-26.md)
+    - [x] core/math/objects/renderer modules written
+    - [x] demo page + Node harness
+    - [x] 3 verification rounds 53/53 pass
+    - [x] docs persisted(folder-local)
+    - [x] git local commit future/AI_PseudoThreeD caa4e167 (hash recorded in progress.md,未 push)
+- [x] 2026-11-26-17-38-26 将 item\PseudoThreeD\demo.html 移入 testPage\ 并改名 PseudoThreeD_AI.html(修正相对路径引用)(→ records/2026-11-26-17-38-26.md)
+    - [x] 新文件 testPage\PseudoThreeD_AI.html(UTF-8,46 行),原 demo.html 已删除
+    - [x] L9-13 相对路径重写,磁盘校验 5 条全部命中
+    - [x] 3 轮验证:轮 1/2 PASS,轮 3 引擎 PASS + 页面自启动 FAIL(tests/2026-11-26-17-38-26_cc/)
+    - [x] 启动守卫循环依赖修复(need_user.md Q1 已授权并修复)
+- [x] 2026-11-26-17-54-43 修复启动守卫 + cube 居中 + 光照/背景颜色 UI(testPage\PseudoThreeD_AI.html)(→ records/2026-11-26-17-54-43.md)
+    - [x] 守卫改 if (!ready)(Q1 已授权,need_user.md Q1 status=done)
+    - [x] cube 置于画面正中(实测包围盒中心 399.5,297)
+    - [x] UI:光照颜色 + 背景颜色可调且实时生效(逐通道乘 + CSS 背景,浏览器实测)
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-18-58-15 UI 增加 FPS 开关 + 旋转模式选择器 + 鼠标操作开关(左键旋转/右键移动)(→ records/2026-11-26-18-58-15.md)
+    - [x] FPS 开关与统计显示(实测浏览器 21 fps)
+    - [x] 旋转模式下拉:关闭/绕X/绕Y/绕Z/绕XY(实测切 z 后 X/Y 冻结)
+    - [x] 鼠标开关:左键拖拽旋转(+10/+25),右键拖拽移动(pos -20/+40),关闭时忽略
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-19-41-54 性能优化至 fps>=25 + 产物只写工作区内 + 新增 Loader(obj/glb)(→ records/2026-11-26-19-41-54.md)
+    - [x] 渲染循环改 requestAnimationFrame + delta-time(实测 60 fps,≥ 25 达标;lightDirty 脏标记)
+    - [x] 产物全部写入工作区内 verify/2026-11-26-19-41-54/(浏览器 savePath 停用;历史图被用户删除,归档 0 文件)
+    - [x] Loader\objLoader.js(120 行,v/f 1基+负索引+a/b/c,扇形三角化,usemtl 色)
+    - [x] Loader\glbLoader.js(463 行,GLB 头+JSON/BIN chunk(ASCII 判定)+accessor+节点 TRS 烘焙+baseColorFactor)
+    - [x] 示例模型(samples + models 3 个真实模型)+ 页面模型 UI(预置/本地文件/面数预算/点标记/自适应/卸载)
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-20-30-00 规则:不允许使用子智能体(所有工作由本 Agent 直接完成;本次已停止子智能体 6e3d276d,其产物由本 Agent 接管校验)
+- [x] 2026-11-26-21-22-58 修复:file:// 打开页面无法加载模型(fetch 被 file 协议禁止)(→ records/2026-11-26-21-22-58.md)
+    - [x] make_preset_data.js 生成 5 个 models/*.data.js(189005/3433276/217240/563/1445 B,全在工作区内)
+    - [x] 页面预置模型改 `<script>` 注入(页面 fetch 调用降为 0),本地文件走 FileReader;file:// 打开可用
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-21-38-11 加载模型时隐藏 cube + 滚轮缩放模型 + 参考线(绿线)开关(→ records/2026-11-26-21-38-11.md)
+    - [x] #cubeOn 开关:模型加载自动隐藏 cube(注册表移除),卸载恢复(实测 cubeKey false→true)
+    - [x] canvas wheel 缩放模型(×1.1/格,0.02~50,写 transform.scale;实测 1.611/回 1,Node 线性 80→160→40)
+    - [x] #refLineOn 开关 + 答复:绿线是页面独立参考线 Tline(#0a0, y=-160, z=250),绿像素 378→0→376
+    - [x] 3 轮验证(全 PASS)+ 文档更新 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-26-22-04-47 鼠标操作/自转作用到当前激活对象(模型优先,无模型时 cube)(→ records/2026-11-26-22-04-47.md)
+    - [x] activeObj() + applyPose() 改写激活对象(实测模型 euler +>25、pos +50、自转 40°/s+20°/s)
+    - [x] UI 标签 + 状态行作用目标(鼠标旋转→cow.obj),README 已更新
+    - [x] 3 轮验证全 PASS(真实拖拽/自转/卸载回 cube/缩放共存)+ 本地 commit(hash 见 progress.md)
+- [x] 2026-11-27-11-43-17 GLB 色彩增强:①模型颜色选择器(只覆盖无材质色的面)②贴图近似着色(TEXCOORD_0 + BIN 内 PNG 逐面采样)(→ records/2026-11-27-11-43-17.md)
+    - [x] glbLoader 解析 TEXCOORD_0 → model.uvs(1728)/faceTex([0])/textures(26764 B PNG) + tobj.faceIndex(恒等对齐);修正 TextureInfo.index
+    - [x] 页面 #modelColor + #modelColorOn(只覆盖无材质色面;实测 cow 红、cube.glb 保 #3399e6)
+    - [x] 页面贴图解码(Blob+createImageBitmap 回退 Image,缓存 1024×1024)+ 逐面 3 UV 平均;优先级 贴图 > baseColor > 模型色 > 默认(3 项全实测)
+    - [x] 3 轮验证全 PASS(Node 解析 / Fox 32 毛色 + 导出图 / 优先级与 fps 56~61)+ 文档 + 本地 commit(hash 见 progress.md)
+- [x] 2026-11-27-12-12-10 规则:提交信息(标题与正文)用中文(保留 `type(AI):` 前缀)+ 不改写已推送(存在于 origin)的提交历史;只改写未 push 的提交
+- [x] 2026-11-27-12-12-10 最近几次提交的标题与正文改为中文(→ records/2026-11-27-12-12-10.md)
+    - [x] 未 push 的 2 条已改写:421bead→32b88b5(feat 中文)、db81e99→78c829f(docs 中文);progress.md 已记录旧→新 hash 映射(lt_code.js 用 stash 保护,未卷入提交)
+    - [x] 用户答复:不改写已推送提交(aefb323 及更早 15 条英文提交保持原样),规则写入 todo(见上一行)
+- [x] 2026-11-27-12-24-30 优化 GLB 贴图着色质量:逐面块状 → 接近正确纹理渲染(→ records/2026-11-27-12-24-30.md)
+    - [x] Loader 新增 `subdivideModel(model, level)`(重心网格细分,面数 576·level² 精确 2304/5184/9216;边中点 UV 与位置逐位一致;父面积守恒 1.000000)
+    - [x] 页面 `#texLevel` 1/2/3/4(默认 2)+ 三角重心 UV 双线性采样(全透明权重 0);取色种类 level1→4 = 4→13→40→78;`lastBase` 保存原始模型供 rebuild
+    - [x] 3 轮验证全 PASS(Node 细分/采样数值 + 浏览器档位密度与 fps 60/55~60/44/26 + 固定姿态对比/cow 无UV/cube.glb 保色)+ 文档 + 本地 commit(中文,hash 见 progress.md)
+- [x] 2026-11-27-13-45-00 新增光源功能(点光源 / 环境光 / 方向光),代码写入 light.js(→ records/2026-11-27-13-45-00.md)
+    - [x] 新增 `item/PseudoThreeD/light.js`(`Light` class 写法,273 行;环境光/方向光/点光源;factorsAt 逐通道因子(衰减 1/(1+(d/r)²) 实测 0.5/0.2/0.8)、shade 写回 s.c、faceGeom 叉积法线、markers/summary/reset)
+    - [x] 页面接入:`#lightMode`(经典/光源,默认经典)+ 环境光(颜色+强度+开关)+ 方向光(开关+方向xyz+颜色+强度)+ 点光源面板(添加/清空/每行 启用·颜色·强度·半径·xyz·删除)+ `#lightMarkers` + `#twoSided` + `#resetLight` + `#lightStatus` 状态行
+    - [x] `render()` 光源模式逐帧 `L.applyScene()`(法线随自转变化,实测 2304 面×3 光 6.07 ms/帧),经典模式保持 `lightDirty` 与既有行为(切回经典亮度 441~443 复原)
+    - [x] 4 轮验证全 PASS(Node 数学 / 浏览器着色+标记+fps / UI 增删开关恢复+cow+cube+切回经典 / class 改写后复验)+ README 新章节 + tree 重建 + 本地 commit(中文,hash 见 progress.md)
+    - [x] 用户追加要求:`lt_code.PseudoThreeD.Light = class` 写法(不用 IIFE);工具函数改为类方法,页面改 `L = new E.Light()`;改写后重跑 Node 轮 1 + 浏览器复验(追加轮 4)
+- [x] 2026-11-27-14-30-00 演示界面下方添加白色平台,用来接受点光源的阴影(→ records/2026-11-27-14-30-00.md)
+    - [x] `light.js` 扩展阴影:`shadow{on,dark,dirShadow,maxFaces}` + `setShadow` / `setBlockers` / `prepBlockers` / `rayHit` / `factorsAtShadow` / `shadowStats`(射线-三角遮挡测试,被遮挡时该点光源贡献 0,全遮挡时环境/方向乘 1-dark)
+    - [x] 页面新增白色平台 Tobject(网格方格,4 点 Tsurface,白色基色)+ `#platOn` `#platGrid` `#platSize` `#platY` `#platColor` `#shadowOn` `#shadowDark` `#blockerBudget` + 阴影状态行;遮挡体用未细分原始模型的 shadow proxy,每帧同步 modelObj transform
+    - [x] 3 轮验证(Node 射线遮挡数学 / 浏览器阴影可见+随光源移动 / UI 交互与 fps)+ 文档(README、tree)+ 本地 commit(中文)
+    - [x] 阴影数学 Node 19 项 PASS;浏览器暗区 90→204/179(光源左/右)、模型 ×2 → 287、自转 45°/135° → 270/276、卸载清除暗区;UI 8/24/48 网格、预算 500→288 三角、浓度 0.9 → rgb(9,9,9);经典模式与 console 0;2 条本地 commit(中文,hash 见 progress.md)
+- [x] 2026-11-27-17-53-16 新建测试文件夹,用于测试不同阴影算法线路(→ records/2026-11-27-17-53-16.md)
+    - [x] 目录 tests/2026-11-27-17-53-16_cc/:common.js(无浏览器桩)+ route_ray.js(射线法)+ route_csm.js(立方体阴影图)+ route_cam.js(单面相机)+ run_all.js(3 轮驱动)
+    - [x] 轮1 基线(Fox/cow/beast 单光)、轮2 参数扫描(R/bias/fov/网格)、轮3 多光与变换(1/2/3 光、缩放×2、自转 45°)
+    - [x] record_1..3.md + 批次 opinion.md + tests/opinion.md 累积 + 文件夹 README + tree 重建 + 本地 commit(中文)
+- [ ] 2026-11-27-19-06-25 阴影三批次:A 修 rayHit 为规范 Möller–Truembert / B 全向相机(立方体阴影图)shadowMode=csm / C 改 renderer 做逐像素阴影+PCF 软边,分开 commit(→ records/2026-11-27-19-06-25.md)
+    - [x] 批次 A:light.js rayHit 改规范求交(平面法线 + Gram 重心自洽式),3 轮验证全 PASS(Node 19 项 / 四边形平台 12 项 / 浏览器页面 5 项),中文 commit(hash 见 progress.md)
+    - [x] 批次 B:light.js shadow.mode ray|csm(6 面 R×R 最近深度图 + Sutherland-Hodgman 跨面裁剪 + csmR/bias,O(1) 查询)+ 页面 #shadowMode #csmR #csmBias,3 轮全 PASS(39/35/7),中文 commit(hash 见 progress.md)
+    - [x] 批次 C:renderer.js shadowMask 逐像素阴影遮罩(灯→接收面投影 + 平面凸轮廓 S-H 裁剪 + taps 网格抖动 PCF)+ 页面 #pixShadow #pcfTaps #maskBudget,3 轮(10+3 检查错 / 14 PASS / 12 项全 PASS,逐点 144/144 == 射线法),中文 commit(hash 见 progress.md)
+    - [ ] 重标 tests/2026-11-27-17-53-16_cc 真值基准(射线法带偏),tests/opinion.md 累积 + tree 重建 + progress.md 记录 hash
+- [ ] 2026-11-27-22-38-06 网页 DOM 3D 化(Dom3D):design.md v1.0 先行;S0 可行性快照(不改引擎)→ S1 静态渲染 → S2 拾取交互 → S3 增量 → S4 CSS 语义 → S5 逐像素文字(→ records/2026-11-27-22-38-06.md)
+- [x] 2026-11-28-13-28-00 `testPage/keliit_ai.html`:复刻 www.keliit.top/file/ 的个人网盘文件管理界面,**body 只含一个 canvas**,用 PTD 引擎渲染(quad 面片 + 屏幕空间 fillText + 拾取),页内 mock 目录树支持进入/后退/新建/上传/删除,3 轮验证(→ records/2026-11-28-13-28-00.md)
+    - [x] 引擎新增 `PTD.fillTextAt`(renderer 尾部,投屏点 + k 缩字号 + measureText 换行叠加,零侵入)—— 文字方案 A 落地
+    - [x] 新模块 `item/PseudoThreeD/dom3d/dom3d.js`(`Dom3D` class:rect 列表 → 一面 + 文字叠加 + bbox 拾取 + hover 换 s.c)+ `dom3d/README.md`
+    - [x] 3 轮全 PASS:Node 引擎 10 项(面数/投屏/顺序/颜色/文字/拾取/状态)+ Node 布局+状态机 25 项(照 file.css 实测值)+ 浏览器单 canvas/像素普查/pick 20/点击状态机/0.26ms 帧耗时(1 张 400x231 局部图,遵守截图规则)
+    - [x] 深度方向定案:正 z 表远(面板 120/容器 90/块·行·表头 60/按钮·状态 30),负 z 会投出画布(实测溢出 17px)
+    - [x] record_1..3.md + 批次 opinion.md + tests/opinion.md 累积 + README 新节 + design.md v1.1 §14/§15 + tree 重建 + 本地 commit(hash 见 progress.md)
+- [ ] 规则(2026-11-28-13-28-00,长期适用):截图工具允许使用,但**尽量少用且只用局部截图**(小区域、低分辨率、限宽),避免隧道崩溃;像素统计断言优先用 `getImageData` 数值。适用于所有浏览器验证轮 (→ records/2026-11-28-13-28-00.md)

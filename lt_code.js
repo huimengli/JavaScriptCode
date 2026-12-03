@@ -925,10 +925,11 @@ lt_code.variable.runer = new Array();
 
 /**
  * 挂载增加
- * @param {number} num 挂载数字
+ * @param {number|Function} numFun 挂载数字
  * @param {String} [name] 挂载注释
  */
-lt_code.variable.addRun = function (num, name) {
+lt_code.variable.addRun = function (numFun, name) {
+    let num = typeof (numFun) == "function" ? setInterval(numFun, 20) : numFun;
     name = name ? name : "匿名事件";
     var newOne = { name: name, num: num };
     lt_code.variable.runer[lt_code.variable.runer.length] = newOne;
